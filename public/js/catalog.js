@@ -69,61 +69,57 @@
     const me = opts.me;
     // Paciente logado: a vitrine já começa filtrada (estado e, se houver, município dele) —
     // o número no botão Filtrar mostra isso. Sem filtro nenhum = todos os profissionais.
+    // Versão 2.4: sem busca por nome. Um formulário (área → profissão → especialidades → quando) e o botão
+    // "Ver profissionais". Na página inicial (sem conta) não aparece nenhum profissional: o botão leva a criar
+    // a conta e, depois, o app abre com essa busca feita. No app, a lista filtrada aparece embaixo.
+    const finderOnly = !!opts.finderOnly;
     root.innerHTML = `
-      <form data-form role="search">
-        <div class="search-row">
-          <input name="q" type="search" placeholder="Buscar pelo nome ou especialidade" aria-label="Buscar pelo nome ou especialidade">
-          <button type="button" class="btn secondary" data-toggle aria-expanded="false" aria-controls="filtros">${FILTER_ICON} Filtrar <span class="nav-badge filter-count" data-count></span></button>
-          <button class="btn" type="submit" aria-label="Buscar">${ic('search')}<span class="hide-sm">Buscar</span></button>
+      <form data-form class="finder card" role="search" aria-label="Encontre seu profissional">
+        <div class="filter-grid">
+          <div class="field"><label for="f-portal">Área</label>
+            <select id="f-portal" name="portal"><option value="">Todas as áreas</option></select></div>
+          <div class="field"><label for="f-prof">Profissional</label>
+            <select id="f-prof" name="profession"><option value="">Qualquer profissional</option></select></div>
+          <div class="field"><label for="f-disp">Para quando</label>
+            <select id="f-disp" name="disp">
+              <option value="">Qualquer dia</option>
+              <option value="hoje">Hoje</option>
+              <option value="amanha">Até amanhã</option>
+              <option value="3">Nos próximos 3 dias</option>
+              <option value="7">Nos próximos 7 dias</option>
+            </select></div>
         </div>
-        <div class="filter-panel card flat hidden" id="filtros" data-panel>
-          <div class="filter-grid">
-            <div class="field"><label for="f-portal">Área</label>
-              <select id="f-portal" name="portal"><option value="">Todas as áreas</option></select></div>
-            <div class="field"><label for="f-prof">Profissão</label>
-              <select id="f-prof" name="profession"><option value="">Todas as profissões</option></select></div>
-            <div class="field"><label for="f-disp">Consulta disponível</label>
-              <select id="f-disp" name="disp">
-                <option value="">Qualquer dia</option>
-                <option value="hoje">Hoje</option>
-                <option value="amanha">Até amanhã</option>
-                <option value="3">Nos próximos 3 dias</option>
-                <option value="7">Nos próximos 7 dias</option>
-              </select></div>
-            <div class="field ${full ? '' : 'hidden'}"><label for="f-state">Estado</label>
-              <select id="f-state" name="state"><option value="todos">Todos os estados</option></select></div>
-            <div class="field ${full ? '' : 'hidden'}"><label for="f-city">Município</label><input id="f-city" name="city" placeholder="Qualquer município"></div>
-            <div class="field ${full ? '' : 'hidden'}"><label for="f-place">Bairro ou localidade</label><input id="f-place" name="place" type="search" placeholder="Ex.: Centro"></div>
-            <div class="field ${full ? '' : 'hidden'}"><label for="f-sort">Ordenar por</label>
-              <select id="f-sort" name="sort">
-                <option value="">${logged ? 'Mais perto de você' : 'Destaques'}</option>
-                <option value="avaliacao">Mais bem avaliados</option>
-                <option value="preco_menor">Menor valor primeiro</option>
-                <option value="preco_maior">Maior valor primeiro</option>
-              </select></div>
-            <div class="field ${full ? '' : 'hidden'}"><label for="f-max">Valor máximo da consulta</label>
-              <select id="f-max" name="max_price">
-                <option value="">Qualquer valor</option>
-                <option value="80">Até R$ 80</option><option value="100">Até R$ 100</option><option value="150">Até R$ 150</option>
-                <option value="200">Até R$ 200</option><option value="300">Até R$ 300</option>
-              </select></div>
-          </div>
-          ${full ? '' : `<p class="small muted" style="margin:0 0 10px">${ICONS.lock.replace('<svg', '<svg style="width:15px;height:15px;vertical-align:-2px"')} Filtrar por localização e por valor: <a href="/cadastro-paciente">crie sua conta grátis</a>.</p>`}
-          <div class="field sp-filter"><label>Especialidades <span class="muted small" style="font-weight:600">(mostra quem tem todas as que você escolher)</span></label><div data-sp-filter></div></div>
-          <div class="row"><button class="btn" type="submit">Aplicar filtros</button><button class="btn ghost" type="button" data-clear>Limpar filtros</button></div>
+        <div class="field sp-filter"><label>Especialidades <span class="muted small" style="font-weight:600">(opcional)</span></label><div data-sp-filter></div></div>
+        <details class="more-filters ${full ? '' : 'hidden'}"><summary>Mais filtros: localização, valor e ordem</summary>
+        <div class="filter-grid">
+          <div class="field ${full ? '' : 'hidden'}"><label for="f-state">Estado</label>
+            <select id="f-state" name="state"><option value="todos">Todos os estados</option></select></div>
+          <div class="field ${full ? '' : 'hidden'}"><label for="f-city">Município</label><input id="f-city" name="city" placeholder="Qualquer município"></div>
+          <div class="field ${full ? '' : 'hidden'}"><label for="f-place">Bairro ou localidade</label><input id="f-place" name="place" type="search" placeholder="Ex.: Centro"></div>
+          <div class="field ${full ? '' : 'hidden'}"><label for="f-sort">Ordenar por</label>
+            <select id="f-sort" name="sort">
+              <option value="">${logged ? 'Mais perto de você' : 'Destaques'}</option>
+              <option value="avaliacao">Mais bem avaliados</option>
+              <option value="preco_menor">Menor valor primeiro</option>
+              <option value="preco_maior">Maior valor primeiro</option>
+            </select></div>
+          <div class="field ${full ? '' : 'hidden'}"><label for="f-max">Valor máximo da consulta</label>
+            <select id="f-max" name="max_price">
+              <option value="">Qualquer valor</option>
+              <option value="80">Até R$ 80</option><option value="100">Até R$ 100</option><option value="150">Até R$ 150</option>
+              <option value="200">Até R$ 200</option><option value="300">Até R$ 300</option>
+            </select></div>
+        </div></details>
+        <div class="row finder-actions">
+          <button class="btn" type="submit">${ic('search')} Ver profissionais <span class="nav-badge filter-count" data-count></span></button>
+          <button class="btn ghost" type="button" data-clear>Limpar</button>
         </div>
       </form>
-      <div class="disp-chips" role="group" aria-label="Consulta disponível">
-        <span class="small muted">Consulta disponível:</span>
-        ${[['', 'Qualquer dia'], ['hoje', 'Hoje'], ['amanha', 'Até amanhã'], ['7', 'Próximos 7 dias']].map(([v, t]) => `<button type="button" class="chip-btn ${v ? '' : 'on'}" data-disp="${v}">${t}</button>`).join('')}
-      </div>
-      <p class="muted small" data-hint style="margin:12px 0"></p>
-      <div class="pro-grid" data-grid><div class="spinner"></div></div>`;
+      ${finderOnly ? '' : '<p class="muted small" data-hint style="margin:12px 0"></p><div class="pro-grid" data-grid><div class="spinner"></div></div>'}`;
 
     const form = $('[data-form]', root);
-    const grid = $('[data-grid]', root);
-    const panel = $('[data-panel]', root);
-    const toggle = $('[data-toggle]', root);
+    const grid = $('[data-grid]', root) || document.createElement('div');
+    const panel = form;
     form.state.insertAdjacentHTML('beforeend', ufOptions('', '').replace('<option value=""></option>', ''));
     form.state.value = 'todos';
     // Versão 2.3: tudo pelo "Filtrar". Área (saúde mental, nutrição, movimento) → profissões daquela área →
@@ -153,6 +149,7 @@
     // Especialidades escolhidas no filtro (vão para a busca separadas por "|"): cada portal tem a sua lista,
     // então aparecem depois de escolher o portal
     let spChosen = [];
+    let spPick = null;
     function mountSp() {
       const host = $('[data-sp-filter]', root);
       spChosen = [];
@@ -161,7 +158,7 @@
         host.innerHTML = '<p class="small muted" style="margin:0">Escolha a área ou a profissão acima para filtrar por especialidade.</p>';
         return;
       }
-      AcoliaSpecialties.picker(host, { portal: form.portal.value, onChange: (l) => { spChosen = l; } });
+      spPick = AcoliaSpecialties.picker(host, { portal: form.portal.value, onChange: (l) => { spChosen = l; } });
     }
     form.portal.addEventListener('change', () => { form.profession.value = ''; fillProfessions(); mountSp(); load(); });
     // Escolheu a profissão sem a área: a área dela fica marcada (e aparecem as especialidades dela)
@@ -170,22 +167,13 @@
       if (k && form.portal.value !== k) { const prof = form.profession.value; form.portal.value = k; fillProfessions(); form.profession.value = prof; mountSp(); }
     });
 
-    // Atalhos de disponibilidade (os mesmos do filtro "Consulta disponível")
-    const syncDisp = () => $$('[data-disp]', root).forEach((b) => b.classList.toggle('on', b.dataset.disp === form.disp.value));
-    $$('[data-disp]', root).forEach((b) => b.addEventListener('click', () => { form.disp.value = b.dataset.disp; syncDisp(); load(); }));
-    form.disp.addEventListener('change', syncDisp);
-    toggle.addEventListener('click', () => {
-      const open = panel.classList.toggle('hidden') === false;
-      toggle.setAttribute('aria-expanded', String(open));
-    });
     $('[data-clear]', root).addEventListener('click', () => {
       form.reset();
       form.state.value = 'todos';
       form.city.value = '';
       fillProfessions();
       mountSp();
-      syncDisp();
-      load();
+      if (!finderOnly) load(); else showCount();
     });
 
     function activeFilters() {
@@ -207,7 +195,7 @@
       const h = $('[data-hint]', root);
       if (opts.viewerRole === 'professional') { h.textContent = ''; return; }
       if (!logged) { h.innerHTML = 'Profissionais em destaque. <a href="/cadastro-paciente">Crie sua conta</a> para ver valores, localização e conversar.'; return; }
-      if (form.place.value.trim() || form.sort.value || form.q.value.trim()) { h.textContent = ''; return; }
+      if (form.place.value.trim() || form.sort.value) { h.textContent = ''; return; }
       if (data.widened === 'brasil') {
         h.innerHTML = `Ainda não temos profissionais em <b>${esc(data.my_city)} - ${esc(data.my_state)}</b>, então mostramos os de <b>todo o Brasil</b> — todos atendem online.`;
       } else if (data.city && data.state) {
@@ -221,6 +209,7 @@
     let items = [];
     const showCount = () => { const n = activeFilters(); $('[data-count]', root).textContent = n ? String(n) : ''; };
     async function load({ auto = false } = {}) {
+      if (finderOnly) return goFind();
       const params = new URLSearchParams();
       for (const [k, v] of new FormData(form).entries()) {
         if (!v || (auto && (k === 'state' || k === 'city'))) continue;
@@ -275,9 +264,41 @@
       const link = art.querySelector('.pc-link, .actions a[href]');
       if (link) link.click();
     });
+    // Página inicial: "Ver profissionais" guarda a busca e leva a criar a conta (ou entrar); o app abre com ela
+    const SAVED = 'acolia.busca';
+    function goFind() {
+      try { localStorage.setItem(SAVED, JSON.stringify({ portal: form.portal.value, profession: form.profession.value, disp: form.disp.value, specialties: spChosen, at: Date.now() })); } catch { /* sem armazenamento */ }
+      const next = encodeURIComponent('/app#buscar');
+      modal({
+        title: 'Falta pouco!',
+        html: '<p style="margin-top:0">Crie sua conta grátis para ver os profissionais que combinam com você, os valores e conversar pelo chat. Leva 1 minuto e a sua busca fica guardada.</p>',
+        actions: [{ label: 'Já tenho conta', value: 'entrar', class: 'secondary' }, { label: 'Criar conta grátis', value: 'criar' }],
+      }).then((v) => {
+        if (v === 'criar') location.href = `/cadastro-paciente?next=${next}`;
+        if (v === 'entrar') location.href = `/entrar?next=${next}`;
+      });
+    }
+    // No app: aplica a busca feita na página inicial (uma vez)
+    async function restoreSaved() {
+      let sv = null;
+      try { sv = JSON.parse(localStorage.getItem(SAVED) || 'null'); localStorage.removeItem(SAVED); } catch { /* nada */ }
+      if (!sv || Date.now() - (sv.at || 0) > 86400e3) return false;
+      if (sv.portal && portals.some((x) => x.key === sv.portal)) form.portal.value = sv.portal;
+      fillProfessions();
+      if (sv.profession) { form.profession.value = sv.profession; if (!form.portal.value) { const k = areaOf(sv.profession); if (k) { form.portal.value = k; fillProfessions(); form.profession.value = sv.profession; } } }
+      form.disp.value = sv.disp || '';
+      mountSp();
+      if (Array.isArray(sv.specialties) && sv.specialties.length && spPick) { (await spPick).set(sv.specialties); spChosen = sv.specialties.slice(); }
+      return true;
+    }
     form.addEventListener('submit', (e) => { e.preventDefault(); load(); });
-    $$('select, input[type=checkbox]', panel).forEach((el) => { if (el !== form.portal) el.addEventListener('change', () => load()); });
-    ready.then(() => load({ auto: logged }));
+    if (!finderOnly) $$('select, input[type=checkbox]', panel).forEach((el) => { if (el !== form.portal) el.addEventListener('change', () => load()); });
+    if (finderOnly) $$('select', panel).forEach((el) => el.addEventListener('change', showCount));
+    ready.then(async () => {
+      if (finderOnly) { showCount(); return; }
+      const restored = await restoreSaved();
+      load({ auto: logged && !restored });
+    });
     return { reload: () => load() };
   }
 

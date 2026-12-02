@@ -63,8 +63,8 @@
     <section class="section">
       <h2 class="center">Uma conta para tudo</h2>
       <div class="hub-steps">
-        <div class="hub-step"><span class="n" data-i="search"></span><div><b>Olhe sem cadastro</b><span class="small muted">Veja os profissionais de todas as áreas aqui mesmo.</span></div></div>
-        <div class="hub-step"><span class="n" data-i="heart"></span><div><b>Crie uma conta só</b><span class="small muted">Para conversar, agendar e ver valores. Vale nos 3 portais.</span></div></div>
+        <div class="hub-step"><span class="n" data-i="search"></span><div><b>Diga o que você procura</b><span class="small muted">A área, o profissional, as especialidades e para quando.</span></div></div>
+        <div class="hub-step"><span class="n" data-i="heart"></span><div><b>Crie sua conta grátis</b><span class="small muted">E veja os profissionais que combinam com você, com valores e horários.</span></div></div>
         <div class="hub-step"><span class="n" data-i="chat"></span><div><b>Tudo num lugar só</b><span class="small muted">Psicólogo, nutricionista e fisioterapeuta nas mesmas conversas e na mesma agenda.</span></div></div>
         <div class="hub-step"><span class="n" data-i="video"></span><div><b>Baixe o app</b><span class="small muted">Avisos de mensagem e lembretes de consulta. <a href="#" data-install>Baixar o app</a></span></div></div>
       </div>
@@ -132,6 +132,7 @@
       $('[data-hello]').classList.remove('hidden');
     }
     AcoliaCatalog.mount($('[data-catalog]'), {
+      finderOnly: me.role !== 'patient', // sem conta: só o formulário (o botão leva a criar a conta)
       loggedIn: patient,
       me: patient ? me.user : null,
       profileHref: (p) => (patient ? `/app#perfil/${p.id}` : `/${p.slug || 'profissional?id=' + p.id}`),

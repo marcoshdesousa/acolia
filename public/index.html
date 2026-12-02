@@ -145,6 +145,7 @@
     }
     // Portal único (versão 2.2): a vitrine tem todos; a página do portal já abre com ele no filtro
     AcoliaCatalog.mount($('[data-catalog]'), {
+      finderOnly: me.role !== 'patient', // sem conta: só o formulário (o botão leva a criar a conta)
       portal: pk,
       loggedIn: me.role === 'patient',
       me: me.role === 'patient' ? me.user : null,

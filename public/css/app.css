@@ -1767,3 +1767,14 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .btn:not(.secondary):not(.ghost):not(.danger):not(.accent):not(.danger-outline) { background: linear-gradient(135deg, #3f5550, #2e403c); border-color: transparent; }
 .btn:not(.secondary):not(.ghost):not(.danger):not(.accent):not(.danger-outline):hover { background: linear-gradient(135deg, #364a45, #253532); }
 .chip-btn.on { background: #2e403c; border-color: #2e403c; }
+
+/* Busca em formulário (versão 2.4) */
+.finder { padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.finder .filter-grid { margin-bottom: 4px; }
+.finder-actions { gap: 10px; margin-top: 6px; }
+.finder-actions .btn:first-child { flex: 1 1 auto; justify-content: center; position: relative; }
+.finder-actions .btn svg { width: 18px; height: 18px; }
+.finder-actions .filter-count { position: static; margin-left: 6px; background: #faf9f5; color: #2e403c; }
+.more-filters { margin: 4px 0 2px; }
+.more-filters summary { cursor: pointer; font-weight: 700; color: var(--primary); padding: 6px 0; }
+.more-filters[open] summary { margin-bottom: 8px; }
