@@ -198,10 +198,17 @@
     const fy = 1620;
     g.fillStyle = '#e3e2dc';
     g.fillRect(M, fy, W - 2 * M, 2);
-    const sym = await loadImg('/img/acolia-saude-simbolo.png');
+    // Ícone oficial (quadrado verde com o símbolo), de cantos arredondados
+    const sym = await loadImg('/img/acolia-icone.png');
     const word = await loadImg('/img/logo-nome.png');
-    const symW = sym ? Math.round(58 * Math.min(1, sym.width / sym.height)) : 58; // sem esticar
-    if (sym) g.drawImage(sym, M + (58 - symW) / 2, fy + 24, symW, 58);
+    if (sym) {
+      g.save();
+      g.beginPath();
+      if (g.roundRect) g.roundRect(M, fy + 24, 58, 58, 14); else g.rect(M, fy + 24, 58, 58);
+      g.clip();
+      g.drawImage(sym, M, fy + 24, 58, 58);
+      g.restore();
+    }
     if (word) g.drawImage(word, M + 72, fy + 38, 160, 30);
     g.font = font(20, 400);
     g.fillStyle = MUTED;
