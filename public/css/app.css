@@ -1781,3 +1781,17 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 
 .near-note { display: flex; gap: 10px; align-items: flex-start; background: #e5ebe8; color: #2e403c; border-radius: 14px; padding: 12px 14px; font-size: .92rem; }
 .near-note svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+
+/* Versão 2.5: planos de saúde e serviços no perfil */
+.hp-search { width: 100%; margin-bottom: 8px; }
+.hp-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 240px; overflow: auto; padding: 2px; }
+.hp-chips .chip { border: 1px solid var(--line, #d9e2de); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: .88rem; cursor: pointer; color: inherit; }
+.hp-chips .chip.on { background: #2e5a4f; border-color: #2e5a4f; color: #fff; }
+.sv-row { display: grid; grid-template-columns: 1fr 110px 40px; gap: 8px; align-items: center; margin-top: 6px; }
+.sv-row input { min-width: 0; }
+
+.hp-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.sv-list, .cv-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.sv-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line, #e3e8e6); border-radius: 12px; background: #fff; }
+.cv-list li { position: relative; padding-left: 18px; }
+.cv-list li::before { content: ''; position: absolute; left: 4px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: #2e5a4f; }

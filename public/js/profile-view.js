@@ -174,7 +174,10 @@
 
     // ---------- Valores ----------
     // Plano de saúde: só o aviso de que aceita (qual plano e como funciona, o paciente pergunta pelo chat)
-    const insurance = p.accepts_insurance ? `<div class="insurance">${ic('shield', 18)} <span><b>Aceita plano de saúde</b><br><span class="muted small">Pergunte ao profissional pelo chat quais planos e como funciona.</span></span></div>` : '';
+    const plansList = p.insurance_plans || [];
+    const insurance = p.accepts_insurance ? `<div class="insurance">${ic('shield', 18)} <span><b>Aceita plano de saúde</b><br>${plansList.length
+      ? `<span class="hp-list">${plansList.map((x) => `<span class="badge">${esc(x)}</span>`).join('')}</span>`
+      : '<span class="muted small">Pergunte ao profissional pelo chat quais planos e como funciona.</span>'}</span></div>` : '';
     // Agenda: próximo dia livre e o botão de marcar (paciente; visitante é convidado a criar a conta).
     // Profissional vendo outro profissional não marca consulta.
     const nx = p.next_available;
@@ -245,6 +248,11 @@
       BIO_CACHE.set(p.id, { name: p.name, bio: p.bio, photo: p.photo, profession: p.profession });
     }
 
+    // Versão 2.5: serviços com preço (valor só com conta) e currículo
+    const fmtMoney = (c) => `R$ ${(c / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+    const services = (p.services || []).length ? `<div><h3>Serviços e valores</h3><ul class="sv-list">${p.services.map((sv) => `<li><span>${esc(sv.name)}</span>${p.locked
+      ? `<a class="lock-link" href="${signup}">${ic('lock', 14)} Ver valor</a>` : sv.price_cents ? `<b>${fmtMoney(sv.price_cents)}</b>` : '<span class="muted small">Combine pelo chat</span>'}</li>`).join('')}</ul></div>` : '';
+    const cv = p.curriculum ? `<div><h3>Formação e experiência</h3><ul class="cv-list">${p.curriculum.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => `<li>${esc(l.replace(/^[-•·*]\s*/, ''))}</li>`).join('')}</ul></div>` : '';
     // Sem feed (versão 2.2): no lugar das publicações, as até 4 fotos que o profissional escolheu
     const gallery = photosHtml(p);
 
@@ -266,6 +274,8 @@
           <div class="row">${actions}</div>
         </div>
         ${about}
+        ${cv}
+        ${services}
         ${gallery}
       </div>
       ${p.locked ? `<div class="notice info" style="margin-top:16px">${ic('lock')} Crie sua conta grátis para ver valores, sessões, a localização, todas as fotos (e ampliar) e para mandar mensagem.

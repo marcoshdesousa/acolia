@@ -117,4 +117,22 @@ function realPhotosOnce() {
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(K, new Date().toISOString());
 }
 
-module.exports = { createOnce, clearRegistriesOnce, onlineNoAgendaOnce, realPhotosOnce, LIST, PASSWORD, KEY };
+// Versão 2.5: gênero (pelas fotos), alguns planos de saúde e a lista de serviços (primeira consulta e retorno)
+const MALE = new Set(['PSI02', 'PSI04', 'PSI06', 'PSI08', 'NUT01', 'NUT03', 'NUT06', 'NUT08', 'FIS02', 'FIS03', 'FIS06', 'FIS08']);
+const DEMO_PLANS = { PSI01: ['Unimed', 'Bradesco Saúde', 'SulAmérica Saúde'], PSI05: ['Amil', 'Unimed'], PSI07: ['Cassi', 'Geap'],
+  NUT02: ['Unimed', 'Hapvida'], NUT06: ['Bradesco Saúde'], FIS01: ['Unimed', 'Amil', 'Porto Saúde'], FIS02: ['SulAmérica Saúde'], FIS07: ['Saúde Caixa'] };
+function extrasOnce() {
+  const K = 'demo_pros_extras_v1';
+  if (db.prepare('SELECT 1 FROM settings WHERE key = ?').get(K)) return;
+  require('./profileExtras');
+  for (const row of LIST) {
+    const [code, , , , , price] = row;
+    const plans = DEMO_PLANS[code] || [];
+    const services = price ? [{ name: 'Primeira consulta', price_cents: price * 100 }, { name: 'Retorno', price_cents: Math.round(price * 0.8) * 100 }] : [];
+    db.prepare('UPDATE professionals SET gender = ?, accepts_insurance = ?, insurance_plans = ?, services = ? WHERE is_test = 1 AND code = ?')
+      .run(MALE.has(code) ? 'masculino' : 'feminino', plans.length ? 1 : 0, JSON.stringify(plans), JSON.stringify(services), code);
+  }
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(K, new Date().toISOString());
+}
+
+module.exports = { createOnce, clearRegistriesOnce, onlineNoAgendaOnce, realPhotosOnce, extrasOnce, LIST, PASSWORD, KEY };

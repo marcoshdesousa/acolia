@@ -126,6 +126,41 @@
 
   // Especialidades: escolhe na lista (pode acrescentar e tirar; as 2 primeiras aparecem no perfil)
   const spPicker = AcoliaSpecialties.picker($('[data-sp-picker]', form), { name: 'specialties', main: true, hint: 'Toque na <b>estrela</b> para escolher as <b>2 principais</b>: elas aparecem no seu cartão na vitrine e no topo do seu perfil. As outras ficam no botão <b>+</b>.' });
+  // Planos de saúde aceitos (versão 2.5): chips com busca, só com "Aceito plano de saúde" ligado
+  let hpSel = new Set();
+  const hpBox = $('[data-hp-box]', form);
+  function renderPlans() {
+    hpBox.classList.toggle('hidden', !form.accepts_insurance.checked);
+    const n = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const q = n($('[data-hp-search]', form).value.trim());
+    $('[data-hp-chips]', form).innerHTML = (cfg.health_plans || []).filter((x) => hpSel.has(x) || !q || n(x).includes(q)).sort((a, b) => hpSel.has(b) - hpSel.has(a))
+      .map((x) => `<button type="button" class="chip${hpSel.has(x) ? ' on' : ''}" data-hp="${esc(x)}" aria-pressed="${hpSel.has(x)}">${hpSel.has(x) ? '✓ ' : ''}${esc(x)}</button>`).join('');
+  }
+  form.accepts_insurance.addEventListener('change', renderPlans);
+  $('[data-hp-search]', form).addEventListener('input', renderPlans);
+  $('[data-hp-chips]', form).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hp]');
+    if (!b) return;
+    const k = b.dataset.hp;
+    if (hpSel.has(k)) hpSel.delete(k); else hpSel.add(k);
+    renderPlans();
+  });
+  // Serviços com preço (até 12)
+  const svBox = $('[data-sv-editor]', form);
+  const svMoney = (c) => (c != null ? (c / 100).toFixed(2).replace('.', ',') : '');
+  function renderServices(list) {
+    svBox.innerHTML = list.map((s) => `<div class="sv-row"><input data-sv-name maxlength="60" placeholder="Nome do serviço" aria-label="Nome do serviço" value="${esc(s.name || '')}">
+      <input data-sv-price inputmode="decimal" placeholder="R$ 0,00" aria-label="Valor" value="${esc(svMoney(s.price_cents))}">
+      <button type="button" class="icon-btn" data-sv-del aria-label="Tirar este serviço">${ICONS.trash || '×'}</button></div>`).join('');
+  }
+  const readServices = () => $$('.sv-row', svBox).map((r) => ({ name: $('[data-sv-name]', r).value.trim(), price: $('[data-sv-price]', r).value.trim() }));
+  $('[data-sv-add]', form).addEventListener('click', () => {
+    const cur = readServices();
+    if (cur.length >= 12) return toast('Até 12 serviços.', 'error');
+    renderServices([...cur.map((s) => ({ name: s.name, price_cents: s.price ? Math.round(Number(s.price.replace(/\./g, '').replace(',', '.')) * 100) || null : null })), { name: cur.length ? '' : 'Primeira consulta' }]);
+    $$('[data-sv-name]', svBox).pop().focus();
+  });
+  svBox.addEventListener('click', (e) => { if (e.target.closest('[data-sv-del]')) e.target.closest('.sv-row').remove(); });
   function fillProfile() {
     $('[data-legal-name]').textContent = me.legal_name || me.name;
     Acolia.namePicker($('[data-name-picker]'), { full: me.legal_name || me.name, value: me.name, input: form.name });
@@ -142,6 +177,11 @@
     form.city.value = me.city;
     form.has_clinic.checked = me.has_clinic;
     form.accepts_insurance.checked = me.accepts_insurance;
+    form.gender.value = me.gender || '';
+    form.curriculum.value = me.curriculum || '';
+    hpSel = new Set(me.insurance_plans || []);
+    renderPlans();
+    renderServices(me.services || []);
     $('[data-accepts-messages]').checked = me.accepts_messages !== false;
     form.clinic_name.value = me.clinic_name;
     form.clinic_address.value = me.clinic_address;
@@ -153,7 +193,8 @@
   }
   fillProfile();
   // Secretária (só o profissional cria; fica logo depois da Localização)
-  if (!isSec) window.AcoliaSecretary?.card($('[data-secretary-card]'));
+  // Versão 2.5: a secretária saiu (ninguém cria mais)
+  $('[data-secretary-card]')?.remove();
   // Mensagens prontas (até 10), usadas no chat pelo "+"
   window.AcoliaQuick?.editor($('[data-quick-card]'));
   bindUfCity(form.state, form.city);
@@ -169,6 +210,9 @@
     d.specialties = (await spPicker).value();
     if (!d.specialties.length) throw new Error('Escolha pelo menos uma especialidade.');
     d.accepts_insurance = form.accepts_insurance.checked;
+    if (d.accepts_insurance && !hpSel.size) throw new Error('Marque os planos de saúde que você aceita (ou desligue "Aceito plano de saúde").');
+    d.insurance_plans = [...hpSel];
+    d.services = readServices().filter((s) => s.name);
     me = await api('/api/professional/profile', { method: 'PUT', body: d });
     renderMe();
     toast('Perfil salvo!');

@@ -88,6 +88,21 @@
               <option value="3">Nos próximos 3 dias</option>
               <option value="7">Nos próximos 7 dias</option>
             </select></div>
+          <div class="field"><label for="f-gender">Gênero do profissional</label>
+            <select id="f-gender" name="gender">
+              <option value="">Todos</option>
+              <option value="feminino">Feminino</option>
+              <option value="masculino">Masculino</option>
+              <option value="nao_binario">Não binário</option>
+            </select></div>
+          <div class="field"><label for="f-pay">Atendimento</label>
+            <select id="f-pay" name="pay">
+              <option value="">Particular ou plano</option>
+              <option value="particular">Particular</option>
+              <option value="plano">Plano de saúde</option>
+            </select></div>
+          <div class="field hidden" data-plan-field><label for="f-plan">Qual plano?</label>
+            <select id="f-plan" name="plan"><option value="">Qualquer plano</option></select></div>
         </div>
         <div class="field sp-filter"><label>Especialidades <span class="muted small" style="font-weight:600">(opcional)</span></label><div data-sp-filter></div></div>
         <details class="more-filters ${full ? '' : 'hidden'}"><summary>Mais filtros: localização, valor e ordem</summary>
@@ -140,6 +155,7 @@
       portals = c.portals_enabled !== false ? (c.portals || []) : [];
       allProfs = [...new Set(portals.length ? portals.flatMap((x) => x.professions) : c.professions)];
       form.portal.insertAdjacentHTML('beforeend', portals.map((x) => `<option value="${x.key}">${esc(x.area)}</option>`).join(''));
+      form.plan.insertAdjacentHTML('beforeend', (c.health_plans || []).filter((x) => x !== 'Outro plano').map((x) => `<option>${esc(x)}</option>`).join(''));
       if (!portals.length) form.portal.closest('.field').classList.add('hidden');
       if (opts.portal && portals.some((x) => x.key === opts.portal)) form.portal.value = opts.portal;
       fillProfessions();
@@ -160,6 +176,9 @@
       }
       spPick = AcoliaSpecialties.picker(host, { portal: form.portal.value, onChange: (l) => { spChosen = l; } });
     }
+    // Plano de saúde: só aparece a escolha do plano quando a pessoa marca "Plano de saúde"
+    const syncPay = () => { const on = form.pay.value === 'plano'; $('[data-plan-field]', root).classList.toggle('hidden', !on); if (!on) form.plan.value = ''; };
+    form.pay.addEventListener('change', syncPay);
     form.portal.addEventListener('change', () => { form.profession.value = ''; fillProfessions(); mountSp(); if (finderOnly) showCount(); else load(); });
     // Escolheu a profissão sem a área: a área dela fica marcada (e aparecem as especialidades dela)
     form.profession.addEventListener('change', () => {
@@ -169,6 +188,7 @@
 
     $('[data-clear]', root).addEventListener('click', () => {
       form.reset();
+      syncPay();
       form.state.value = 'todos';
       form.city.value = '';
       fillProfessions();
@@ -181,6 +201,9 @@
       if (form.portal.value) n++;
       if (form.profession.value) n++;
       if (form.disp.value) n++;
+      if (form.gender.value) n++;
+      if (form.pay.value) n++;
+      if (form.plan.value) n++;
       if (form.state.value && form.state.value !== 'todos') n++;
       if (form.city.value.trim()) n++;
       if (form.place.value.trim()) n++;
@@ -238,8 +261,12 @@
         if (near) {
           items = near.items;
           const area = (portals.find((x) => x.key === near.area) || {}).area;
+          const deArea = area ? ` de <b>${esc(area.toLowerCase())}</b>` : '';
           // Sincero: não achamos exatamente o que a pessoa pediu, mas separamos quem pode ajudar
-          $('[data-hint]', root).innerHTML = `<span class="near-note">${ICONS.heart || ''}<span>Não encontramos um profissional com todas as características que você escolheu, mas separamos profissionais${area ? ` de <b>${esc(area.toLowerCase())}</b>` : ''} que podem te ajudar no que você precisa.</span></span>`;
+          const plan = form.plan.value;
+          $('[data-hint]', root).innerHTML = `<span class="near-note">${ICONS.heart || ''}<span>${near.noPlan
+            ? `Não encontramos profissionais que atendem ${plan ? `pelo plano <b>${esc(plan)}</b>` : 'por plano de saúde'} com o que você escolheu, mas separamos profissionais${deArea} que atendem <b>particular</b> e podem te ajudar no que você precisa.`
+            : `Não encontramos um profissional com todas as características que você escolheu, mas separamos profissionais${deArea} que podem te ajudar no que você precisa.`}</span></span>`;
           grid.innerHTML = items.map((p) => card(p, opts)).join('');
           return;
         }
@@ -254,11 +281,15 @@
       const p = new URLSearchParams(base);
       p.delete('auto');
       if (area) p.set('portal', area);
+      const noPlanStep = (q) => { q.delete('pay'); q.delete('plan'); };
+      const hadPlan = p.get('pay') === 'plano';
       const steps = [
+        noPlanStep, // plano de saúde: primeiro mostra os particulares com o resto da busca igual
         (q) => q.delete('specialties'),
         (q) => q.delete('disp'),
         (q) => { q.delete('city'); q.delete('place'); q.set('state', 'todos'); }, // todos atendem online
         (q) => { q.delete('max_price'); q.delete('favorites'); },
+        (q) => q.delete('gender'),
         (q) => q.delete('profession'), // por último: outro profissional da mesma área
       ];
       for (const step of steps) {
@@ -268,7 +299,7 @@
         try {
           const d = await api(`/api/professionals?${p}`);
           const list = d.items.filter((x) => x.id !== opts.excludeId);
-          if (list.length) return { items: list, area };
+          if (list.length) return { items: list, area, noPlan: hadPlan };
         } catch { return null; }
       }
       return null;
@@ -300,7 +331,7 @@
     // Página inicial: "Ver profissionais" guarda a busca e leva a criar a conta (ou entrar); o app abre com ela
     const SAVED = 'acolia.busca';
     function goFind() {
-      try { localStorage.setItem(SAVED, JSON.stringify({ portal: form.portal.value, profession: form.profession.value, disp: form.disp.value, specialties: spChosen, at: Date.now() })); } catch { /* sem armazenamento */ }
+      try { localStorage.setItem(SAVED, JSON.stringify({ portal: form.portal.value, profession: form.profession.value, disp: form.disp.value, gender: form.gender.value, pay: form.pay.value, plan: form.plan.value, specialties: spChosen, at: Date.now() })); } catch { /* sem armazenamento */ }
       const next = encodeURIComponent('/app#buscar');
       modal({
         title: 'Falta pouco!',
@@ -320,6 +351,10 @@
       fillProfessions();
       if (sv.profession) { form.profession.value = sv.profession; if (!form.portal.value) { const k = areaOf(sv.profession); if (k) { form.portal.value = k; fillProfessions(); form.profession.value = sv.profession; } } }
       form.disp.value = sv.disp || '';
+      form.gender.value = sv.gender || '';
+      form.pay.value = sv.pay || '';
+      syncPay();
+      if (sv.plan) form.plan.value = sv.plan;
       mountSp();
       if (Array.isArray(sv.specialties) && sv.specialties.length && spPick) { (await spPick).set(sv.specialties); spChosen = sv.specialties.slice(); }
       return true;

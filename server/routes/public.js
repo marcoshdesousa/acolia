@@ -18,7 +18,8 @@ router.get('/config', (_req, res) => {
     // Portais (versão 2.0): lista, profissões, conselhos e especialidades de cada um
     portals_enabled: PO.enabled(), portals: PO.publicList(), councils: R.COUNCIL_BY_PROFESSION, council_examples: R.COUNCIL_EXAMPLE,
     specialties_by_portal: require('../specialties').BY_PORTAL,
-    plans: Object.entries(PLANS).map(([key, label]) => ({ key, label })), specialties: require('../specialties').GROUPS, ufs: U.UFS, support: require('../accountState').SUPPORT_WHATSAPP, platform_pix: require('../platformPay').configured(), clinics_soon: process.env.CLINIC_SIGNUP !== '1' });
+    plans: Object.entries(PLANS).map(([key, label]) => ({ key, label })), specialties: require('../specialties').GROUPS, ufs: U.UFS, support: require('../accountState').SUPPORT_WHATSAPP, platform_pix: require('../platformPay').configured(), clinics_soon: process.env.CLINIC_SIGNUP !== '1',
+    health_plans: require('../profileExtras').HEALTH_PLANS, genders: Object.entries(require('../profileExtras').GENDERS).map(([key, label]) => ({ key, label })) });
 });
 
 // Vitrine de profissionais.
@@ -113,6 +114,17 @@ router.get('/professionals', (req, res) => {
   if (state) rows = rows.filter((p) => p.state === state);
   if (city) rows = rows.filter((p) => p.city_norm === city);
   if (place) rows = rows.filter((p) => U.norm(`${p.city} ${p.state} ${p.clinic_address}`).includes(place));
+
+  // Gênero do profissional ("todos" = sem filtro)
+  const X = require('../profileExtras');
+  const g = X.gender(req.query.gender);
+  if (g && g !== 'nao_informar') rows = rows.filter((p) => p.gender === g);
+  // Particular ou plano de saúde (com o plano escolhido)
+  if (req.query.pay === 'plano') {
+    rows = rows.filter((p) => p.accepts_insurance);
+    const plan = String(req.query.plan || '');
+    if (plan && X.HEALTH_PLANS.includes(plan)) rows = rows.filter((p) => X.plans(p.insurance_plans).includes(plan));
+  }
 
   const maxPrice = me || viewerIsPro ? Number(req.query.max_price) : 0;
   if (maxPrice > 0) rows = rows.filter((p) => p.price_cents != null && p.price_cents <= maxPrice * 100);

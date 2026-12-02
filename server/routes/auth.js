@@ -70,6 +70,7 @@ router.post('/patient/register', async (req, res) => {
   const status = require('../blocklist').isBlocked('patient', { cpf }) ? 'bloqueado' : 'ativo';
   const info = db.prepare(`INSERT INTO patients (name, cpf, cpf_name_verified, birth_date, state, city, city_norm, password_hash, status, handle, phone)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, cpf, verified, birth, state, city, U.norm(city), U.hashPassword(req.body.password), status, handle, phone);
+  db.prepare('UPDATE patients SET gender = ? WHERE id = ?').run(require('../profileExtras').gender(req.body.gender), Number(info.lastInsertRowid));
   if (PO.enabled() && PO.valid(req.body.portal)) db.prepare('UPDATE patients SET last_portal = ? WHERE id = ?').run(req.body.portal, Number(info.lastInsertRowid));
   A.createSession(res, 'patient', Number(info.lastInsertRowid));
   // Veio pelo link de um profissional: ele recebe o aviso e pode mandar mensagem
@@ -147,7 +148,7 @@ function validateProfessionalInput(body, portal = 'psi') {
   // Especialidades: pelo menos uma da lista (sem máximo)
   const specialties = require('../specialties').parse(body.specialties);
   if (db.prepare('SELECT 1 FROM professionals WHERE email = ?').get(PO.emailKey(email, portal))) throw new HttpError(409, 'Este e-mail já está cadastrado.');
-  return { name, profession, registry, cpf, email, phone, state, city, specialties, portal: PO.normalize(portal) };
+  return { name, profession, registry, cpf, email, phone, state, city, specialties, portal: PO.normalize(portal), gender: require('../profileExtras').gender(body.gender) };
 }
 
 function insertProfessional(d, passwordHash, status, subscriptionUntil = null) {
@@ -159,6 +160,7 @@ function insertProfessional(d, passwordHash, status, subscriptionUntil = null) {
     .run(code, d.name, d.profession, d.registry, d.cpf || null, PO.emailKey(d.email, d.portal || 'psi'), d.phone, passwordHash, status, d.state, d.city, U.norm(d.city), subscriptionUntil,
       d.document_file || null, d.registry_verified ? 1 : 0, d.name, require('../slug').uniqueSlug(db, d.name),
       require('../specialties').store(d.specialties || []), PO.normalize(d.portal || 'psi'));
+  if (d.gender) db.prepare('UPDATE professionals SET gender = ? WHERE id = ?').run(d.gender, Number(info.lastInsertRowid));
   return { id: Number(info.lastInsertRowid), code };
 }
 

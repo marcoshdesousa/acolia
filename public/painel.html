@@ -174,8 +174,12 @@
             <div class="field"><label for="phone">WhatsApp</label><input id="phone" name="phone" inputmode="tel"></div>
             <div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" maxlength="160"></div>
           </div>
+          <div class="field"><label for="pgender">Gênero</label><select id="pgender" name="gender"><option value="">Selecione</option><option value="feminino">Feminino</option><option value="masculino">Masculino</option><option value="nao_binario">Não binário</option><option value="nao_informar">Prefiro não informar</option></select>
+            <div class="hint">Usado no filtro de busca dos pacientes.</div></div>
           <div class="field"><label>Especialidades (pelo menos uma)</label><div data-sp-picker></div></div>
-          <div class="field"><label for="bio">Sobre você</label><textarea id="bio" name="bio" maxlength="2000" rows="5" placeholder="Conte sua formação, experiência e como é o seu atendimento."></textarea></div>
+          <div class="field"><label for="bio">Sobre você</label><textarea id="bio" name="bio" maxlength="2000" rows="5" placeholder="Conte como é o seu atendimento e como você pode ajudar."></textarea></div>
+          <div class="field"><label for="curriculum">Formação e experiência (currículo)</label><textarea id="curriculum" name="curriculum" maxlength="3000" rows="5" placeholder="Ex.:&#10;Graduação em Psicologia — UFPA (2015)&#10;Especialização em Terapia Cognitivo-Comportamental (2018)&#10;8 anos de atendimento clínico"></textarea>
+            <div class="hint">Uma linha para cada item. Aparece no seu perfil em "Formação e experiência".</div></div>
           <div class="field"><label>Redes sociais (opcional)</label><div data-social-fields></div>
             <div class="hint">Coloque o seu @ ou o link do seu perfil, cada um na sua rede. No seu perfil aparece só o símbolo de cada rede.</div></div>
 
@@ -185,12 +189,20 @@
           </div>
           <!-- Pacotes mensais (opcional): criados aqui, junto com os valores -->
           <div class="pk-editor" data-pk-editor></div>
+          <div class="field" style="margin-top:12px"><label>Serviços e valores (opcional)</label>
+            <div class="sv-editor" data-sv-editor></div>
+            <button type="button" class="btn secondary sm" data-sv-add style="margin-top:8px">+ Adicionar serviço</button>
+            <div class="hint">Ex.: Primeira consulta, Retorno, Avaliação. Aparece no seu perfil (o valor, só para quem tem conta).</div></div>
 
           <h2 style="margin-top:24px">Plano de saúde</h2>
           <label class="switch-row"><span class="sw-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
             <span class="sw-text"><b>Aceito plano de saúde</b><span class="sw-state"><i class="sw-on">● Sim</i><i class="sw-off">○ Não</i></span>
-              <span class="small muted">Aparece no seu perfil. Os detalhes você combina pelo chat.</span></span>
+              <span class="small muted">Aparece no seu perfil e na busca por plano de saúde.</span></span>
             <input type="checkbox" class="switch" name="accepts_insurance" role="switch" aria-label="Aceito plano de saúde"></label>
+          <div class="field hidden" data-hp-box style="margin-top:12px"><label>Quais planos você aceita?</label>
+            <input type="search" class="hp-search" data-hp-search placeholder="Procurar plano…" aria-label="Procurar plano">
+            <div class="hp-chips" data-hp-chips></div>
+            <div class="hint">Toque para marcar. Os pacientes que procuram pelo plano encontram você.</div></div>
 
           <h2 style="margin-top:24px">Localização</h2>
           <div class="field"><label>Estado e município onde você trabalha</label>
@@ -267,7 +279,6 @@
   <script src="/js/social.js"></script>
   <script src="/js/voice.js"></script>
   <script src="/js/docs.js"></script>
-  <script src="/js/plans.js"></script>
   <script src="/js/agenda.js"></script>
   <script src="/js/agenda-pro.js"></script>
   <script src="/js/quick-replies.js"></script>

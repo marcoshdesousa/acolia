@@ -1,5 +1,6 @@
 'use strict';
 process.env.ALLOW_MANUAL_PIX = '1'; // testes do fluxo antigo (Pix manual); o site usa só o recebimento automático
+process.env.SECRETARY_SIGNUP = '1'; // a secretária saiu do site; os testes antigos ligam
 // Agenda, consultas e pagamento por Pix (automático pelo Asaas do profissional ou manual pelo chat).
 // O Asaas é simulado por um servidor falso e o relógio é controlado pelo teste.
 const { test, before, after } = require('node:test');

@@ -35,6 +35,8 @@ router.get('/me', (req, res) => res.json(ownFor(req, req.auth.user)));
 const SEC = require('../secretary');
 router.get('/secretary', (req, res) => res.json({ secretary: SEC.ofPro(req.auth.user.id) }));
 router.post('/secretary', (req, res) => {
+  // Versão 2.5: a secretária saiu da Acolia (ninguém cria mais; SECRETARY_SIGNUP=1 só nos testes antigos)
+  if (process.env.SECRETARY_SIGNUP !== '1') throw new U.HttpError(410, 'A secretária não está mais disponível na Acolia.');
   const creds = SEC.create(req.auth.user.id);
   res.status(201).json({ secretary: SEC.ofPro(req.auth.user.id), ...creds });
 });
@@ -172,6 +174,20 @@ router.put('/profile', async (req, res) => {
   db.prepare('UPDATE professionals SET tiktok = ?, x_handle = ?, youtube = ?, price_presencial_cents = ? WHERE id = ?').run(social.tiktok, social.x_handle, social.youtube, pricePres, req.auth.user.id);
   // Plano de saúde: o profissional escolhe (vale para online e presencial; detalhes ele combina pelo chat)
   db.prepare('UPDATE professionals SET email = ?, accepts_insurance = ? WHERE id = ?').run(email, b.accepts_insurance ? 1 : 0, req.auth.user.id);
+  // Versão 2.5: gênero, planos aceitos, serviços com preço e currículo (campo que não veio fica como está)
+  {
+    const X = require('../profileExtras');
+    const u = req.auth.user;
+    const keep = (k, fn, cur) => (b[k] === undefined ? cur : fn(b[k]));
+    const gender = keep('gender', X.gender, u.gender || '');
+    const plans = keep('insurance_plans', (v) => JSON.stringify(X.plans(v)), u.insurance_plans || '[]');
+    const services = keep('services', (v) => JSON.stringify(X.services(v)), u.services || '[]');
+    const curriculum = keep('curriculum', X.curriculum, u.curriculum || '');
+    if (b.accepts_insurance && b.insurance_plans !== undefined && !X.plans(b.insurance_plans).length) {
+      throw new U.HttpError(400, 'Escolha pelo menos um plano de saúde que você aceita (ou desmarque "Aceito plano de saúde").');
+    }
+    db.prepare('UPDATE professionals SET gender = ?, insurance_plans = ?, services = ?, curriculum = ? WHERE id = ?').run(gender, plans, services, curriculum, u.id);
+  }
   res.json(ownFor(req, db.prepare('SELECT * FROM professionals WHERE id = ?').get(req.auth.user.id)));
 });
 

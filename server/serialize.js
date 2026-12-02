@@ -114,6 +114,7 @@ function publicProfessional(p, { loggedIn = false, favorite = false, viewerTest 
     // Conta de teste vista por conta real: só o dia para o cartão da vitrine (marcar continua só para o Paciente Teste)
     next_hint: p.is_test && !viewerTest ? (({ date, label } = {}) => (date ? { date, label } : null))(require('./agenda').nextAvailable(p) || undefined) : null,
   };
+  Object.assign(common, require('./profileExtras').publicFields(p, { locked: !loggedIn }));
   if (!loggedIn) {
     const { state, city, ...visible } = common; // localização só com conta
     const free = freeGalleryCount(gallery.length);
@@ -231,6 +232,10 @@ function ownProfessional(p) {
     verified_seen: p.verified_seen !== 0,
     trial: !!p.trial,
     rating: require('./ratings').summary(p.id),
+    gender: p.gender || '',
+    insurance_plans: require('./profileExtras').plans(p.insurance_plans),
+    services: require('./profileExtras').services(p.services),
+    curriculum: p.curriculum || '',
   };
 }
 

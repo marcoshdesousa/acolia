@@ -1,5 +1,6 @@
 'use strict';
 process.env.ALLOW_MANUAL_PIX = '1'; // testes do fluxo antigo (Pix manual); o site usa só o recebimento automático
+process.env.SECRETARY_SIGNUP = '1'; // a secretária saiu do site; os testes antigos ligam
 process.env.CLINIC_SIGNUP = '1'; // o cadastro de clínica está "em breve" no site; os testes ligam
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
