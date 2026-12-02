@@ -91,9 +91,9 @@
           <div class="field"><label for="f-gender">Gênero do profissional</label>
             <select id="f-gender" name="gender">
               <option value="">Todos</option>
-              <option value="feminino">Feminino</option>
               <option value="masculino">Masculino</option>
-              <option value="nao_binario">Não binário</option>
+              <option value="feminino">Feminino</option>
+              <option value="outro">Outros</option>
             </select></div>
           <div class="field"><label for="f-pay">Atendimento</label>
             <select id="f-pay" name="pay">

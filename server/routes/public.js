@@ -118,7 +118,7 @@ router.get('/professionals', (req, res) => {
   // Gênero do profissional ("todos" = sem filtro)
   const X = require('../profileExtras');
   const g = X.gender(req.query.gender);
-  if (g && g !== 'nao_informar') rows = rows.filter((p) => p.gender === g);
+  if (g) rows = rows.filter((p) => p.gender === g);
   // Particular ou plano de saúde (com o plano escolhido)
   if (req.query.pay === 'plano') {
     rows = rows.filter((p) => p.accepts_insurance);

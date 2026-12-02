@@ -38,7 +38,7 @@
         <div class="field"><label for="cpf">CPF</label><input id="cpf" name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" required>
           <div class="hint" data-cpf-hint>Cada CPF pode ter só um cadastro de profissional.</div></div>
         <div class="field"><label for="birth">Data de nascimento</label><input id="birth" name="birth_date" type="date" required></div>
-        <div class="field"><label for="gender">Gênero</label><select id="gender" name="gender" required><option value="">Selecione</option><option value="feminino">Feminino</option><option value="masculino">Masculino</option><option value="nao_binario">Não binário</option><option value="nao_informar">Prefiro não informar</option></select>
+        <div class="field"><label for="gender">Gênero</label><select id="gender" name="gender" required><option value="">Selecione</option><option value="masculino">Masculino</option><option value="feminino">Feminino</option><option value="outro">Outros</option></select>
           <div class="hint">Aparece no filtro de busca dos pacientes. Dá para mudar depois no seu perfil.</div></div>
         <div class="grid-2">
           <div class="field"><label for="profession">Profissão</label><select id="profession" name="profession" required><option value="">Selecione</option></select></div>
@@ -247,7 +247,7 @@
       if (!Acolia.isValidCpf(form.cpf.value)) { form.cpf.focus(); throw new Error('CPF inválido. Confira os números digitados.'); }
       if (!/^\S+@\S+\.\S+$/.test(form.email.value.trim())) throw new Error('Confira o seu e-mail.');
       if (form.phone.value.replace(/\D/g, '').length < 10) throw new Error('Confira o seu WhatsApp com DDD.');
-      if (!form.gender.value) { form.gender.focus(); throw new Error('Escolha o seu gênero (ou "Prefiro não informar").'); }
+      if (!form.gender.value) { form.gender.focus(); throw new Error('Escolha o seu gênero.'); }
       if (!form.profession.value) throw new Error('Selecione sua profissão.');
       if (needsCard() && !form.registry.value.trim()) throw new Error(`Informe o número do seu ${council()}.`);
       if (needsCard() && !form.document.files.length) throw new Error('Envie a foto da sua carteirinha profissional.');

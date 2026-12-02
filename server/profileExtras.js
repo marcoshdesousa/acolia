@@ -12,8 +12,11 @@ addColumn('professionals', 'services', "TEXT NOT NULL DEFAULT '[]'");
 addColumn('professionals', 'curriculum', "TEXT NOT NULL DEFAULT ''");
 
 // Gênero: quem não quiser dizer também tem a sua opção
-const GENDERS = { feminino: 'Feminino', masculino: 'Masculino', nao_binario: 'Não binário', nao_informar: 'Prefiro não informar' };
-const gender = (v) => (Object.prototype.hasOwnProperty.call(GENDERS, String(v || '')) ? String(v) : '');
+// Pedido do dono: só Masculino, Feminino e Outros (os nomes antigos viram "outro")
+const GENDERS = { masculino: 'Masculino', feminino: 'Feminino', outro: 'Outros' };
+const OLD_GENDERS = { nao_binario: 'outro', nao_informar: 'outro' };
+const gender = (v) => { const k = OLD_GENDERS[String(v || '')] || String(v || ''); return Object.prototype.hasOwnProperty.call(GENDERS, k) ? k : ''; };
+for (const t of ['professionals', 'patients']) db.prepare(`UPDATE ${t} SET gender = 'outro' WHERE gender IN ('nao_binario', 'nao_informar')`).run();
 
 // Planos de saúde (operadoras mais comuns no Brasil). "Outro plano" cobre os regionais que não estão na lista.
 const HEALTH_PLANS = [
