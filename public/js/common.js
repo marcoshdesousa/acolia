@@ -187,7 +187,7 @@
     const first = String(u.display_name || u.name || u.username || '').trim().split(/\s+/)[0];
     document.body.classList.add('logged-home-page');
     document.body.innerHTML = `<main class="logged-home">
-        <img class="lh-logo" src="/img/acolia-saude.png" alt="Acolia: saúde ao seu alcance">
+        <img class="lh-logo" src="/img/acolia-logo.png" alt="Acolia: saúde ao seu alcance">
         ${first ? `<p class="lh-hello">Olá, <b>${esc(first)}</b>!</p>` : ''}
         <a class="btn lh-enter" href="${ENTER.href}">${ENTER.label}</a>
         <button type="button" class="lh-switch" data-lh-switch>Trocar de conta</button>
@@ -424,7 +424,7 @@
     updatingEl = document.createElement('div');
     updatingEl.className = 'updating-screen';
     updatingEl.setAttribute('role', 'status');
-    updatingEl.innerHTML = `<div class="updating-breath" aria-hidden="true"><img src="/img/acolia-saude-simbolo.png" alt=""></div>
+    updatingEl.innerHTML = `<div class="updating-breath" aria-hidden="true"><img src="/img/acolia-icone.png" alt=""></div>
       <h2>Estamos preparando tudo para você</h2>
       <p>A Acolia está passando por uma atualização rápida. Respire fundo: em instantes tudo volta ao normal.</p>
       <p class="small">Esta página volta sozinha assim que estiver pronta.</p>
