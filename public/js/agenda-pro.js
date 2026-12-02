@@ -12,7 +12,7 @@
     online: 'Ligue <b>"Disponível para atendimento online"</b> ou <b>"presencial"</b> (logo acima).',
     horarios: 'Coloque os horários de início das consultas (abaixo) e toque em "Salvar agenda".',
     valor: 'Coloque o valor da consulta em <a href="#perfil">Meu perfil</a>.',
-    pix: 'Coloque a sua chave Pix em <b>Pix manual</b> (abaixo, junto do Asaas) ou conecte o Asaas (pagamento automático).',
+    pix: 'Para os pacientes marcarem <b>online</b> sozinhos, conecte o <b>recebimento automático</b> (abaixo). Sem ele, eles mandam mensagem e você marca para eles.',
   };
 
   let els = null;
@@ -27,7 +27,7 @@
     const check = a.can.presence_check;
     return `<div class="appt-item ${check ? 'needs-check' : ''}">
         <div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap">${avatar(a.patient.name, a.patient.photo, 'sm')}<div class="grow" style="min-width:0"><b>${esc(a.patient.name)}</b>
-          <div class="small muted appt-meta">${ic(a.modality === 'presencial' ? 'home' : 'video', 14)} ${a.modality === 'presencial' ? 'Presencial' : 'Online'} · ${esc(a.when)} · ${a.minutes} min · ${a.billing === 'convenio' ? 'convênio' : `${a.price_cents != null ? money(a.price_cents) : ''} · ${a.mode === 'auto' ? 'Pix automático' : 'Pix manual'}`}</div><div style="margin-top:4px">${G.badge(a)}</div></div></div>
+          <div class="small muted appt-meta">${ic(a.modality === 'presencial' ? 'home' : 'video', 14)} ${a.modality === 'presencial' ? 'Presencial' : 'Online'} · ${esc(a.when)} · ${a.minutes} min · ${a.billing === 'convenio' ? esc(a.billing_label || 'Plano de saúde') : a.billing === 'local' ? `${a.price_cents != null ? `${money(a.price_cents)} · ` : ''}${a.modality === 'presencial' ? 'paga no consultório' : 'pagamento direto'}` : a.billing === 'pacote' ? 'pacote mensal' : `${a.price_cents != null ? money(a.price_cents) : ''} · ${a.mode === 'auto' ? 'Pix automático' : 'Pix manual'}`}${a.note ? ` · <i>${esc(a.note)}</i>` : ''}</div><div style="margin-top:4px">${G.badge(a)}</div></div></div>
         ${check ? `<div class="presence-q">${ic('home', 16)}<b>Esta consulta presencial aconteceu?</b></div>`
           : a.status === 'confirmada' ? `<div class="small appt-left">Faltam <b data-cd="${esc(a.start_at)}">${G.countdown(Date.parse(a.start_at) - Date.now())}</b>${a.can.pro_cancel ? '' : ' · <span class="muted">com menos de 24 h você não pode mais desmarcar</span>'}</div>` : ''}
         <div class="bk-actions">${G.buttons(a, 'professional')}<button type="button" class="btn sm ghost" data-ag-act="chat" data-ag-id="${a.id}">${ic('chat', 16)} Conversa</button></div>
@@ -46,13 +46,43 @@
     const empty = tab === 'pres' ? 'Você não tem nenhuma consulta presencial agendada.'
       : 'Nenhuma consulta marcada ainda. Quando um paciente marcar pela sua agenda (ou você marcar pelo chat), ela aparece aqui.';
     box.innerHTML = `<div class="card stack"><div class="row between"><h2 style="margin:0">${showPres ? 'Consultas' : 'Próximas consultas'}</h2><button type="button" class="btn sm ghost" data-hist>Histórico</button></div>
+      ${els.secretary ? '' : `<button type="button" class="btn sm" data-new-appt style="width:max-content">${ic('calendar', 16)} Marcar consulta para um paciente</button>`}
       ${showPres ? `<div class="tabs-2" role="tablist">
         <button type="button" role="tab" class="${tab === 'next' ? 'on' : ''}" data-tab="next">${ic('calendar', 16)} Próximas</button>
         <button type="button" role="tab" class="${tab === 'pres' ? 'on' : ''}" data-tab="pres">${ic('home', 16)} Presenciais${pending ? ` <span class="nav-badge static">${pending}</span>` : ''}</button></div>` : ''}
       ${tab === 'pres' && pres.length ? '<p class="small muted" style="margin:0">Do horário em diante, cada consulta pergunta se aconteceu. <b>Sim</b>: o paciente entra em Meus pacientes. <b>Não</b>: ela sai da lista.</p>' : ''}
       ${shown.length ? `<div class="appt-list">${shown.map(apptCard).join('')}</div>` : `<p class="muted" style="margin:0">${empty}</p>`}</div>`;
     $('[data-hist]', box).addEventListener('click', openHistory);
+    $('[data-new-appt]', box)?.addEventListener('click', pickPatient);
     $$('[data-tab]', box).forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; renderAppts(); }));
+  }
+
+  // Versão 2.6: o profissional marca a consulta para um paciente (mesmo sem recebimento automático):
+  // escolhe o paciente (das conversas), o dia e o horário — da agenda ou "Outro horário" — e a forma de pagamento
+  async function pickPatient() {
+    let list = [];
+    try { list = (await api('/api/chat/conversations')).items || []; } catch (ex) { toast(ex.message, 'error'); return; }
+    list = list.filter((c) => c.peer && c.peer.role !== 'support' && !c.support && c.peer.id);
+    if (!list.length) {
+      modal({ title: 'Marcar consulta', html: '<p>Você ainda não tem conversas com pacientes. Quando um paciente mandar mensagem (ou entrar pelo seu link), ele aparece aqui.</p>', actions: [{ label: 'Entendi' }] });
+      return;
+    }
+    const pick = modal({
+      title: 'Marcar consulta para quem?',
+      html: `<input type="search" class="hp-search" data-pp-q placeholder="Procurar paciente…" aria-label="Procurar paciente">
+        <div class="pp-list" data-pp-list>${list.map((c) => `<button type="button" class="pp-item" data-pp="${c.id}" data-name="${esc(c.peer.name)}">${Acolia.avatar(c.peer.name, c.peer.photo, 'sm')}<span><b>${esc(c.peer.name)}</b>${c.peer.subtitle ? `<small class="muted">${esc(c.peer.subtitle)}</small>` : ''}</span></button>`).join('')}</div>`,
+      actions: [{ label: 'Cancelar', class: 'secondary' }],
+      onOpen: (dlg) => {
+        const n = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        $('[data-pp-q]', dlg).addEventListener('input', (e) => { const q = n(e.target.value); $$('[data-pp]', dlg).forEach((b) => { b.hidden = q && !n(b.dataset.name).includes(q); }); });
+        $$('[data-pp]', dlg).forEach((b) => b.addEventListener('click', () => {
+          const c = list.find((x) => String(x.id) === b.dataset.pp);
+          $('[data-dlg-close]', dlg)?.click();
+          window.AcoliaAgenda.openBooking({ mode: 'propose', conversationId: c.id, patientId: c.peer.id, peerName: c.peer.name, me: els.getMe(), onDone: () => renderAppts() });
+        }));
+      },
+    });
+    void pick;
   }
 
   async function openHistory() {
@@ -79,18 +109,31 @@
 
   function renderAgenda() {
     const s = settings;
-    const status = s.ready
-      ? `<div class="notice ok small">✅ Pacientes já podem marcar. ${s.next ? `Próximo horário livre: <b>${esc(s.next.label)} às ${esc(s.next.first)}</b>.` : 'Não há horário livre no período aberto para marcar.'} Pagamento: <b>${s.mode === 'auto' ? `Pix automático (${esc(s.payment.provider_label || 'Asaas')})` : 'Pix manual pelo chat'}</b>.</div>`
-      : `<div class="notice warn small"><b>Os pacientes ainda não conseguem marcar.</b> Falta:<ul style="margin:6px 0 0;padding-left:18px">${s.missing.map((m) => `<li>${MISSING[m]}</li>`).join('')}</ul></div>`;
+    // Versão 2.6: online pelo app só com recebimento automático; presencial marca e paga no consultório
+    const bk = s.bookable || {};
+    const lines = [];
+    if (s.online) lines.push(bk.online ? `<li>${ic('video', 15)} <b>Online:</b> os pacientes marcam e pagam pelo app (Pix automático${s.payment?.provider_label ? `, ${esc(s.payment.provider_label)}` : ''}).</li>`
+      : `<li>${ic('video', 15)} <b>Online:</b> os pacientes mandam mensagem para combinar e você marca para eles. Para eles marcarem sozinhos, conecte o recebimento automático.</li>`);
+    if (s.has_clinic && s.presencial_on) lines.push(`<li>${ic('home', 15)} <b>Presencial:</b> os pacientes marcam pelo app e pagam ${bk.local && bk.pay_app_presencial ? 'no consultório ou pelo app' : bk.local ? 'no consultório (ou direto com você)' : 'pelo app'}${bk.insurance ? ', ou pelo plano de saúde' : ''}.</li>`);
+    const realMissing = (s.missing || []).filter((m) => !(m === 'pix' && bk.any) && !(m === 'valor' && bk.presencial && !s.online));
+    const status = bk.any || s.ready
+      ? `<div class="notice ok small">✅ Pacientes já podem marcar. ${s.next ? `Próximo horário livre: <b>${esc(s.next.label)} às ${esc(s.next.first)}</b>.` : 'Não há horário livre no período aberto para marcar.'}
+          <ul class="ag-ways">${lines.join('')}</ul></div>`
+      : `<div class="notice warn small"><b>Os pacientes ainda não conseguem marcar pelo app.</b> ${realMissing.length ? `Falta:<ul style="margin:6px 0 0;padding-left:18px">${realMissing.map((m) => `<li>${MISSING[m]}</li>`).join('')}</ul>` : ''}
+          ${lines.length ? `<ul class="ag-ways">${lines.join('')}</ul>` : ''}</div>`;
     els.agenda.innerHTML = `<h2 style="margin:0">Minha agenda</h2>
       <label class="switch-row"><span class="sw-ic">${ic('video', 22)}</span>
         <span class="sw-text"><b>Disponível para atendimento online</b><span class="sw-state"><i class="sw-on">● Ligado</i><i class="sw-off">○ Desligado: ninguém marca online</i></span>
-          <span class="small muted">Pacientes marcam e pagam pelo Pix ${s.mode === 'auto' ? 'automático' : 'pela conversa'}.</span></span>
+          <span class="small muted">${bk.auto ? 'Pacientes marcam e pagam pelo Pix automático.' : 'Sem recebimento automático, o paciente manda mensagem e você marca a consulta para ele.'}</span></span>
         <input type="checkbox" class="switch" role="switch" data-online ${s.online ? 'checked' : ''} aria-label="Disponível para atendimento online"></label>
       ${s.has_clinic ? `<label class="switch-row"><span class="sw-ic">${ic('home', 22)}</span>
         <span class="sw-text"><b>Disponível para atendimento presencial</b><span class="sw-state"><i class="sw-on">● Ligado</i><i class="sw-off">○ Desligado: ninguém marca presencial</i></span>
-          <span class="small muted">No seu consultório. Os mesmos horários da agenda.</span></span>
+          <span class="small muted">No seu consultório${(s.addresses || []).length > 1 ? ` (${s.addresses.length} endereços)` : ''}. Os mesmos horários da agenda. O paciente marca pelo app e paga no consultório${bk.auto ? ' ou pelo app' : ''}.</span></span>
         <input type="checkbox" class="switch" role="switch" data-presencial ${s.presencial_on ? 'checked' : ''} aria-label="Disponível para atendimento presencial"></label>` : ''}
+      ${s.has_clinic && bk.auto ? `<label class="switch-row"><span class="sw-ic">${ic('home', 22)}</span>
+        <span class="sw-text"><b>Aceitar pagamento no consultório</b><span class="sw-state"><i class="sw-on">● Sim: o paciente escolhe pagar no consultório ou pelo app</i><i class="sw-off">○ Não: na presencial, o paciente paga pelo app</i></span>
+          <span class="small muted">O pagamento pelo app é opcional: deixe ligado para o paciente poder pagar direto a você.</span></span>
+        <input type="checkbox" class="switch" role="switch" data-pay-local ${s.pay_local_on ? 'checked' : ''} aria-label="Aceitar pagamento no consultório"></label>` : ''}
       ${status}
       <div class="grid-2">
         <div class="field" style="margin:0"><label for="ag-min">Duração de cada consulta</label>
@@ -246,6 +289,14 @@
         settings = await save({ online: on });
         toast(on ? (settings.ready ? 'Atendimento online ligado: os pacientes já podem marcar ✓' : 'Ligado. Falta completar o que aparece no aviso.')
           : settings.has_clinic && settings.presencial_on ? 'Atendimento online desligado: agora os pacientes só marcam presencial.' : 'Agenda desligada: ninguém marca até você ligar de novo.', '', { top: true });
+        renderAgenda();
+      } catch (ex) { e.target.checked = !on; toast(ex.message, 'error'); }
+    });
+    $('[data-pay-local]', root)?.addEventListener('change', async (e) => {
+      const on = e.target.checked;
+      try {
+        settings = await save({ pay_local_on: on });
+        toast(on ? 'Pronto: o paciente pode pagar no consultório ✓' : 'Pronto: na presencial, o paciente paga pelo app.', '', { top: true });
         renderAgenda();
       } catch (ex) { e.target.checked = !on; toast(ex.message, 'error'); }
     });

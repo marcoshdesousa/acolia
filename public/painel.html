@@ -222,6 +222,10 @@
               <div class="hint">Na vitrine aparece o <b>menor valor</b>; no seu perfil, os dois. Ao agendar, o paciente paga o valor da opção escolhida.</div></div>
             <div class="field"><label for="cmaps">Link do Google Maps <span class="req">(obrigatório)</span></label><input id="cmaps" name="maps_url" maxlength="1000" inputmode="url" placeholder="https://maps.app.goo.gl/…">
               <div class="hint">No Google Maps, abra o local da clínica → <b>Compartilhar</b> → <b>Copiar link</b> e cole aqui. Aparece um mini mapa no seu perfil (só para pacientes com conta), e o paciente toca para ir até lá.</div></div>
+            <div class="field" style="margin-top:6px"><label>Outros endereços de atendimento <span class="muted small" style="font-weight:600">(opcional, até 4)</span></label>
+              <div class="addr-list" data-addr-list></div>
+              <button type="button" class="btn secondary sm" data-addr-add style="margin-top:8px">+ Adicionar outro endereço</button>
+              <div class="hint">Atende em mais de um lugar? Coloque aqui. Na hora de marcar a consulta presencial, o paciente escolhe o endereço.</div></div>
           </div>
           <button class="btn" type="submit" style="margin-top:16px">Salvar perfil</button>
         </form>

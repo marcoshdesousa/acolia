@@ -39,9 +39,13 @@ router.get('/pro/:id/month', (req, res) => {
   const patientId = isPatient(req) ? req.auth.user.id : (isPro(req) && req.query.patient_id ? Number(req.query.patient_id) : null);
   const pat = patientId ? db.prepare('SELECT is_test FROM patients WHERE id = ?').get(patientId) : null;
   const viewer = pat || (isPatient(req) ? req.auth.user : req.auth ? pro : {}); // visitor: conta comum (não de teste)
-  const ready = sameKind(pro, viewer) ? G.readiness(pro) : { ok: false, mode: 'manual' };
-  // Pelo convênio o profissional marca sem valor nem Pix (só precisa dos horários)
-  const agendaOk = ready.ok || (isPro(req) && !!pro.accepts_insurance && ready.missing.every((m) => ['valor', 'pix'].includes(m)) && sameKind(pro, pat || pro));
+  const same = sameKind(pro, viewer);
+  const ready = same ? G.readiness(pro) : { ok: false, mode: 'manual', missing: ['teste'] };
+  const BK = require('../booking');
+  const bk = same ? BK.bookable(pro) : { online: false, presencial: false, any: false, auto: false, local: false, insurance: false, plans: [] };
+  // Versão 2.6: o profissional marca para o paciente sem recebimento automático (pagamento direto, plano
+  // de saúde ou Pix pelo app) — só precisa da agenda aberta com horários
+  const agendaOk = ready.ok || (isPro(req) && ready.missing.every((m) => ['valor', 'pix'].includes(m)) && sameKind(pro, pat || pro));
   let patient = null;
   if (isPro(req) && patientId) {
     const p = db.prepare('SELECT name, cpf, birth_date, city, state FROM patients WHERE id = ?').get(patientId);
@@ -54,10 +58,17 @@ router.get('/pro/:id/month', (req, res) => {
   }
   res.json({
     ym, today: G.localDate(G.now()), max_date: G.maxDate(pro),
-    ready: ready.ok, agenda_ok: agendaOk, mode: ready.mode, needs_payment: !ready.ok && ready.missing.every((m) => m === 'pix'), price_cents: pro.price_cents, price_presencial_cents: G.clinicOf(pro) ? G.priceFor(pro, 'presencial') : null, minutes: G.duration(pro),
+    // ready: o paciente consegue marcar alguma consulta pelo app (online com pagamento ou presencial)
+    ready: ready.ok || bk.any, agenda_ok: agendaOk, mode: ready.mode, needs_payment: !ready.ok && !bk.any && ready.missing.every((m) => m === 'pix'),
+    online_bookable: bk.online, presencial_bookable: bk.presencial, pay_options: { online: BK.payOptions(pro, 'online'), presencial: BK.payOptions(pro, 'presencial') },
+    auto: bk.auto, plans: bk.plans, addresses: G.clinicOf(pro) ? BK.addresses(pro) : [],
+    pay_ready: ready.ok, // Pix pelo app (automático ou o manual antigo dos testes)
+    // pro_free_ok: o profissional pode marcar em Outro horário
+    pro_free_ok: isPro(req) && pro.accepts_messages !== 0,
+    price_cents: pro.price_cents, price_presencial_cents: G.clinicOf(pro) ? G.priceFor(pro, 'presencial') : null, minutes: G.duration(pro),
     paused: pro.accepts_messages === 0,
     presencial: G.clinicOf(pro), presencial_open: G.presencialOpen(pro), online: !!pro.agenda_on, insurance: !!pro.accepts_insurance, patient,
-    days: agendaOk ? G.monthDays(pro, ym, { patientId }) : [],
+    days: agendaOk || bk.any || isPro(req) ? G.monthDays(pro, ym, { patientId }) : [],
     // Pacote mensal (se o profissional criou): os pacotes à venda e, para o paciente, os que ele tem valendo
     package_offers: PK.allowed(pro) ? PK.offers(pro.id) : [],
     my_packages: isPatient(req) && PK.allowed(pro) ? PK.forCalendar(req.auth.user.id, pro.id) : [],
@@ -72,7 +83,7 @@ router.get('/pro/:id/day', (req, res) => {
   const pat = patientId ? db.prepare('SELECT is_test FROM patients WHERE id = ?').get(patientId) : null;
   const exclude = Number(req.query.exclude) || 0;
   const rd = G.readiness(pro);
-  const ok = (rd.ok || (isPro(req) && !!pro.accepts_insurance && rd.missing.every((m) => ['valor', 'pix'].includes(m)))) && sameKind(pro, pat || (isPatient(req) ? req.auth.user : req.auth ? pro : {}));
+  const ok = (rd.ok || require('../booking').bookable(pro).any || (isPro(req) && rd.missing.every((m) => ['valor', 'pix'].includes(m)))) && sameKind(pro, pat || (isPatient(req) ? req.auth.user : req.auth ? pro : {}));
   const slots = ok ? G.slotsForDay(pro, date, { patientId, exclude }) : [];
   // O paciente não fica sabendo se o horário é em grupo (só o profissional vê as vagas)
   res.json({ date, label: G.dayLabel(date), slots: isPro(req) ? slots : slots.map(({ start, label }) => ({ start, label })) });
@@ -118,20 +129,53 @@ router.post('/book', async (req, res) => {
   if (pro.accepts_messages === 0) throw new U.HttpError(409, 'Este profissional não está fazendo agendamentos no momento.');
   // Sessão do pacote mensal: já está paga (só precisa dos horários)
   const usePackage = !!req.body.use_package && PK.allowed(pro);
-  if (!ready.ok && !(usePackage && ready.missing.every((m) => ['valor', 'pix'].includes(m)))) {
+  const BK = require('../booking');
+  const bk = BK.bookable(pro);
+  const modality = req.body.modality === 'presencial' ? 'presencial' : 'online';
+  // Forma de pagamento: pix (pelo app), local (no consultório) ou convenio (plano de saúde).
+  // Sem escolha: o que já era antes (pelo app).
+  // Tipo de consulta fechado na agenda: avisa antes de olhar o pagamento
+  if (modality === 'presencial' && !G.presencialOpen(pro) && (ready.ok || bk.any)) throw new U.HttpError(400, 'Este profissional não está com a agenda presencial aberta. Marque uma consulta online.');
+  if (modality === 'online' && !pro.agenda_on && (ready.ok || bk.any)) throw new U.HttpError(400, 'Este profissional não está com a agenda online aberta no momento.');
+  const options = BK.payOptions(pro, modality);
+  let billing = ['local', 'convenio', 'pix'].includes(req.body.billing) ? req.body.billing : (options.includes('pix') ? 'pix' : options[0] || 'pix');
+  if (!ready.ok && !(usePackage && ready.missing.every((m) => ['valor', 'pix'].includes(m))) && !(bk.any && options.length)) {
+    if (modality === 'online' && bk.presencial) throw new U.HttpError(409, 'A consulta online com este profissional é combinada pela conversa. Mande uma mensagem, ou marque uma consulta presencial.');
     throw new U.HttpError(409, ready.missing.every((m) => m === 'pix') ? 'Este profissional ainda não marca consultas pelo app. Mande uma mensagem para combinar o horário.' : 'Este profissional ainda não abriu a agenda.');
   }
-  const modality = req.body.modality === 'presencial' ? 'presencial' : 'online';
+  if (!usePackage && !options.includes(billing)) {
+    if (billing === 'local') throw new U.HttpError(400, modality === 'presencial' ? 'Este profissional pede o pagamento pelo app.' : 'Na consulta online o pagamento é pelo app.');
+    if (billing === 'convenio') throw new U.HttpError(400, 'Este profissional não atende por plano de saúde.');
+    if (!options.length) throw new U.HttpError(409, 'A consulta online com este profissional é combinada pela conversa. Mande uma mensagem para combinar o horário.');
+    billing = options[0];
+  }
+  const planName = billing === 'convenio' ? BK.checkPlan(pro, req.body.plan_name) : '';
+  const addrIdx = modality === 'presencial' ? Number(req.body.address_idx) || 0 : 0;
+  if (modality === 'presencial' && !G.clinicOf(pro, addrIdx)) throw new U.HttpError(400, 'Escolha o endereço da consulta.');
   if (modality === 'presencial' && !G.presencialOpen(pro)) throw new U.HttpError(400, 'Este profissional não está com a agenda presencial aberta. Marque uma consulta online.');
   if (modality === 'online' && !pro.agenda_on) throw new U.HttpError(400, 'Este profissional não está com a agenda online aberta no momento.');
-  if (modality === 'presencial' && !req.body.confirm_place) throw new U.HttpError(400, `Confirme que você consegue ir até ${pro.city} - ${pro.state} para a consulta presencial.`);
+  if (modality === 'presencial' && !req.body.confirm_place) throw new U.HttpError(400, `Confirme que você consegue ir até ${G.clinicOf(pro, addrIdx).place} para a consulta presencial.`);
+  // Sem pagamento pelo app (no consultório ou pelo plano): a consulta já fica agendada
+  if (!usePackage && (billing === 'local' || billing === 'convenio')) {
+    const la = tx(() => {
+      const slot = G.assertFree(pro, req.body.start, { patientId: me.id });
+      const c = G.ensureConversation(me.id, pro.id);
+      const info = db.prepare(`INSERT INTO appointments (professional_id, patient_id, conversation_id, start_at, end_at, price_cents, mode, origin, status, accepted_policy_at, modality, billing, group_slot, address_idx, plan_name)
+        VALUES (?, ?, ?, ?, ?, ?, 'manual', 'paciente', 'confirmada', ?, ?, ?, ?, ?, ?)`).run(pro.id, me.id, c.id, G.iso(slot.start), G.iso(slot.end),
+        billing === 'local' ? G.priceFor(pro, modality) : null, G.iso(G.now()), modality, billing, slot.group, addrIdx, planName);
+      return G.getAppt(Number(info.lastInsertRowid));
+    });
+    G.announceConfirmed(la);
+    G.notifyBoth(la);
+    return res.status(201).json(G.view(la, 'patient'));
+  }
   if (usePackage) {
     const pa = tx(() => {
       const slot = G.assertFree(pro, req.body.start, { patientId: me.id });
       const pp = PK.assertUsable(me.id, pro, slot.start);
       const c = G.ensureConversation(me.id, pro.id);
-      const info = db.prepare(`INSERT INTO appointments (professional_id, patient_id, conversation_id, start_at, end_at, price_cents, mode, origin, status, accepted_policy_at, modality, billing, package_id, group_slot)
-        VALUES (?, ?, ?, ?, ?, NULL, 'manual', 'paciente', 'confirmada', ?, ?, 'pacote', ?, ?)`).run(pro.id, me.id, c.id, G.iso(slot.start), G.iso(slot.end), G.iso(G.now()), modality, pp.id, slot.group);
+      const info = db.prepare(`INSERT INTO appointments (professional_id, patient_id, conversation_id, start_at, end_at, price_cents, mode, origin, status, accepted_policy_at, modality, billing, package_id, group_slot, address_idx)
+        VALUES (?, ?, ?, ?, ?, NULL, 'manual', 'paciente', 'confirmada', ?, ?, 'pacote', ?, ?, ?)`).run(pro.id, me.id, c.id, G.iso(slot.start), G.iso(slot.end), G.iso(G.now()), modality, pp.id, slot.group, addrIdx);
       return G.getAppt(Number(info.lastInsertRowid));
     });
     G.announceConfirmed(pa);
@@ -146,7 +190,7 @@ router.post('/book', async (req, res) => {
     const info = db.prepare(`INSERT INTO appointments (professional_id, patient_id, conversation_id, start_at, end_at, price_cents, mode, origin, status, hold_until, accepted_policy_at, modality)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'paciente', ?, ?, ?, ?)`).run(pro.id, me.id, c.id, G.iso(slot.start), G.iso(slot.end), G.priceFor(pro, modality), ready.mode,
       auto ? 'aguardando_pagamento' : 'aguardando_pix', G.iso(auto ? t + G.RULES.PAY_MIN * MIN : G.pixDeadline(t, slot.start)), G.iso(t), modality);
-    db.prepare('UPDATE appointments SET group_slot = ? WHERE id = ?').run(slot.group, Number(info.lastInsertRowid));
+    db.prepare('UPDATE appointments SET group_slot = ?, address_idx = ? WHERE id = ?').run(slot.group, addrIdx, Number(info.lastInsertRowid));
     return G.getAppt(Number(info.lastInsertRowid));
   });
   let out = a;
@@ -174,20 +218,43 @@ router.post('/propose', async (req, res) => {
   if (!pat) throw new U.HttpError(403, 'Esta conta não está mais ativa na plataforma.');
   if (!sameKind(pro, pat)) throw new U.HttpError(403, TEST_MSG);
   const ready = G.readiness(pro);
+  const BK = require('../booking');
   const modality = req.body.modality === 'presencial' ? 'presencial' : 'online';
-  const billing = req.body.billing === 'convenio' ? 'convenio' : 'pix';
+  // Versão 2.6: pix (o paciente paga pelo app), local (paga direto ao profissional) ou convenio (plano de saúde)
+  const billing = ['convenio', 'local'].includes(req.body.billing) ? req.body.billing : 'pix';
+  const addrIdx = modality === 'presencial' ? Number(req.body.address_idx) || 0 : 0;
+  const note = U.cleanText(req.body.note, 300);
+  if (modality === 'presencial' && G.clinicOf(pro) && !G.clinicOf(pro, addrIdx)) throw new U.HttpError(400, 'Escolha o endereço da consulta.');
+  // "Outro horário": o profissional escolhe qualquer horário (fora da agenda), desde que não bata com nada
+  const pickSlot = () => (req.body.free_time ? BK.assertManualFree(pro, req.body.start, { patientId: pat.id, minutes: req.body.minutes }) : G.assertFree(pro, req.body.start, { patientId: pat.id, who: 'pro' }));
+  if (billing === 'local') {
+    if (!ready.missing.every((m) => ['valor', 'pix'].includes(m)) && !req.body.free_time) throw new U.HttpError(409, 'Abra a sua agenda primeiro (horários de atendimento), ou use "Outro horário".');
+    if (modality === 'presencial' && !G.clinicOf(pro)) throw new U.HttpError(400, 'Para marcar consulta presencial, cadastre o endereço do consultório em Meu perfil.');
+    const price = req.body.price !== undefined && String(req.body.price).trim() !== '' ? Math.round(Number(String(req.body.price).replace(/\./g, '').replace(',', '.')) * 100) : G.priceFor(pro, modality);
+    if (price != null && !(price >= 0 && price < 10000000)) throw new U.HttpError(400, 'Confira o valor da consulta.');
+    const la = tx(() => {
+      const slot = pickSlot();
+      const info = db.prepare(`INSERT INTO appointments (professional_id, patient_id, conversation_id, start_at, end_at, price_cents, mode, origin, status, modality, billing, group_slot, address_idx, note)
+        VALUES (?, ?, ?, ?, ?, ?, 'manual', 'profissional', 'confirmada', ?, 'local', ?, ?, ?)`).run(pro.id, pat.id, c.id, G.iso(slot.start), G.iso(slot.end), price ?? null, modality, slot.group, addrIdx, note);
+      return G.getAppt(Number(info.lastInsertRowid));
+    });
+    G.announceConfirmed(la);
+    G.notifyBoth(la);
+    return res.status(201).json(G.view(la, role(req)));
+  }
   if (modality === 'presencial' && !G.clinicOf(pro)) throw new U.HttpError(400, 'Para marcar consulta presencial, cadastre o endereço do consultório em Meu perfil ("Atendo presencialmente").');
-  if (modality === 'presencial' && !G.presencialOpen(pro)) throw new U.HttpError(400, 'Ligue "Disponível para atendimento presencial" em Consultas → Minha agenda.');
-  if (modality === 'online' && !pro.agenda_on) throw new U.HttpError(400, 'Ligue "Disponível para atendimento online" em Consultas → Minha agenda.');
+  if (modality === 'presencial' && !G.presencialOpen(pro) && !req.body.free_time) throw new U.HttpError(400, 'Ligue "Disponível para atendimento presencial" em Consultas → Minha agenda.');
+  if (modality === 'online' && !pro.agenda_on && !req.body.free_time) throw new U.HttpError(400, 'Ligue "Disponível para atendimento online" em Consultas → Minha agenda.');
   if (billing === 'convenio') {
     if (!pro.accepts_insurance) throw new U.HttpError(400, 'Para marcar pelo convênio, marque "Aceito plano de saúde" em Meu perfil.');
-    if (!ready.missing.every((m) => ['valor', 'pix'].includes(m))) throw new U.HttpError(409, 'Abra a sua agenda primeiro (horários de atendimento).');
+    if (!ready.missing.every((m) => ['valor', 'pix'].includes(m)) && !req.body.free_time) throw new U.HttpError(409, 'Abra a sua agenda primeiro (horários de atendimento).');
+    const plan = req.body.plan_name ? require('../profileExtras').canonPlan(req.body.plan_name) : '';
     // Convênio: sem Pix. A consulta já fica agendada (o paciente acerta com o plano)
     const conv = tx(() => {
-      const slot = G.assertFree(pro, req.body.start, { patientId: pat.id, who: 'pro' });
+      const slot = pickSlot();
       const info = db.prepare(`INSERT INTO appointments (professional_id, patient_id, conversation_id, start_at, end_at, price_cents, mode, origin, status, modality, billing, paid_at)
         VALUES (?, ?, ?, ?, ?, NULL, 'manual', 'profissional', 'confirmada', ?, 'convenio', NULL)`).run(pro.id, pat.id, c.id, G.iso(slot.start), G.iso(slot.end), modality);
-      db.prepare('UPDATE appointments SET group_slot = ? WHERE id = ?').run(slot.group, Number(info.lastInsertRowid));
+      db.prepare('UPDATE appointments SET group_slot = ?, address_idx = ?, plan_name = ?, note = ? WHERE id = ?').run(slot.group, addrIdx, plan, note, Number(info.lastInsertRowid));
       return G.getAppt(Number(info.lastInsertRowid));
     });
     G.announceConfirmed(conv);
@@ -198,12 +265,12 @@ router.post('/propose', async (req, res) => {
     ? 'Para marcar e receber pelo app, conecte o recebimento automático (Asaas, Mercado Pago ou PagBank) em Consultas. Sem ele, combine o horário com o paciente pela conversa.'
     : 'Abra a sua agenda primeiro (horários, valor da consulta e forma de receber).');
   const a = tx(() => {
-    const slot = G.assertFree(pro, req.body.start, { patientId: pat.id, who: 'pro' });
+    const slot = pickSlot();
     const t = G.now();
     const info = db.prepare(`INSERT INTO appointments (professional_id, patient_id, conversation_id, start_at, end_at, price_cents, mode, origin, status, hold_until, pix_payload, modality)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'profissional', 'aguardando_pagamento', ?, ?, ?)`).run(pro.id, pat.id, c.id, G.iso(slot.start), G.iso(slot.end), G.priceFor(pro, modality),
       ready.mode, G.iso(t + G.RULES.PAY_MIN * MIN), ready.mode === 'manual' ? pro.pix_key : null, modality);
-    db.prepare('UPDATE appointments SET group_slot = ? WHERE id = ?').run(slot.group, Number(info.lastInsertRowid));
+    db.prepare('UPDATE appointments SET group_slot = ?, address_idx = ?, note = ? WHERE id = ?').run(slot.group, addrIdx, note, Number(info.lastInsertRowid));
     return G.getAppt(Number(info.lastInsertRowid));
   });
   let out = a;
@@ -360,7 +427,7 @@ router.post('/appointments/:id/modality', (req, res) => {
   G.closeCall(a);
   const upd = G.setStatus(a.id, { modality: to, call_id: null });
   G.post(upd, 'patient', 'tipo_trocado', a.modality);
-  if (to === 'presencial') G.sendLocation(db.prepare('SELECT * FROM conversations WHERE id = ?').get(upd.conversation_id), pro);
+  if (to === 'presencial') G.sendLocation(db.prepare('SELECT * FROM conversations WHERE id = ?').get(upd.conversation_id), pro, upd.address_idx || 0);
   G.notifyBoth(upd);
   res.json(G.view(upd, 'patient'));
 });
@@ -394,7 +461,7 @@ router.post('/appointments/:id/cancel', async (req, res) => {
     if (reason === 'outros' && detail.length < 3) throw new U.HttpError(400, 'Conte rapidinho o motivo do cancelamento.');
   }
   G.closeCall(a);
-  if (a.billing !== 'convenio' && a.billing !== 'pacote') G.post(a, 'patient', 'reembolso_pedido', reason);
+  if (!require('../booking').offApp(a)) G.post(a, 'patient', 'reembolso_pedido', reason);
   const upd = await G.refund(a, reason, detail);
   res.json(G.view(G.getAppt(upd.id), 'patient'));
 });
@@ -527,6 +594,9 @@ function settingsOf(pro) {
     online: !!pro.agenda_on,
     presencial_on: pro.presencial_on !== 0,
     has_clinic: !!G.clinicOf(pro),
+    addresses: require('../booking').addresses(pro),
+    pay_local_on: pro.pay_local_on !== 0,
+    bookable: require('../booking').bookable(pro),
     starts: G.weekStarts(pro), // início de cada consulta, por dia da semana
     group_allowed: G.groupAllowed(pro), // Acolia Fisio: horários em grupo (até 10 pacientes)
     group_starts: G.groupAllowed(pro) ? G.groupStarts(pro) : {},
@@ -628,6 +698,8 @@ router.put('/settings', (req, res) => {
     }
     if (req.body.online !== undefined) db.prepare('UPDATE professionals SET agenda_on = ? WHERE id = ?').run(req.body.online ? 1 : 0, pro.id);
     if (req.body.presencial !== undefined) db.prepare('UPDATE professionals SET presencial_on = ? WHERE id = ?').run(req.body.presencial ? 1 : 0, pro.id);
+    // Com o recebimento automático: aceitar também o pagamento no consultório (sem ele, é sempre no consultório)
+    if (req.body.pay_local_on !== undefined) db.prepare('UPDATE professionals SET pay_local_on = ? WHERE id = ?').run(req.body.pay_local_on ? 1 : 0, pro.id);
     // Chave Pix do pagamento manual (fica em Consultas, abaixo do Asaas)
     if (req.body.pix_key !== undefined) db.prepare('UPDATE professionals SET pix_key = ? WHERE id = ?').run(U.cleanText(req.body.pix_key, 140), pro.id);
   });

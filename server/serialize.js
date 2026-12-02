@@ -110,7 +110,8 @@ function publicProfessional(p, { loggedIn = false, favorite = false, viewerTest 
     // Profissional Teste visto por conta de verdade: a agenda só abre para o Paciente Teste
     test_only: !!p.is_test && !viewerTest,
     // Marca pelo app (calendário) só quem tem recebimento automático; sem ele, combina pela conversa
-    books_online: !!require('./agenda').autoPayment(p.id),
+    // Versão 2.6: online pelo app só com recebimento automático; presencial marca e paga no consultório
+    ...(({ online, presencial }) => ({ books_online: online, books_presencial: presencial }))(require('./booking').bookable(p)),
     // Conta de teste vista por conta real: só o dia para o cartão da vitrine (marcar continua só para o Paciente Teste)
     next_hint: p.is_test && !viewerTest ? (({ date, label } = {}) => (date ? { date, label } : null))(require('./agenda').nextAvailable(p) || undefined) : null,
   };
@@ -147,6 +148,7 @@ function publicProfessional(p, { loggedIn = false, favorite = false, viewerTest 
     clinic_name: p.has_clinic ? p.clinic_name : '',
     clinic_address: p.has_clinic ? p.clinic_address : '',
     ...clinicMap(p),
+    addresses: require('./booking').addresses(p), // todos os endereços de atendimento presencial
     gallery,
     gallery_posts: recent.map((r) => ({ ...r, count: Math.max(1, db.prepare('SELECT COUNT(*) n FROM post_images WHERE post_id = ?').get(r.id).n) })),
     reels_posts: recentReels.map((r) => ({ ...r, kind: 'reel', count: 1 })),
@@ -218,6 +220,7 @@ function ownProfessional(p) {
     clinic_address: p.clinic_address,
     maps_url: p.maps_url || '',
     map_embed: clinicMap(p).map_embed,
+    extra_addresses: require('./booking').parseExtra(p.extra_addresses).map(({ name, address, city, state, maps_url }) => ({ name, address, city, state, maps_url })),
     pix_key: p.pix_key,
     session_minutes: p.session_minutes || null,
     instagram: p.instagram || '',

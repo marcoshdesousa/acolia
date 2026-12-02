@@ -187,6 +187,11 @@ router.put('/profile', async (req, res) => {
       throw new U.HttpError(400, 'Escolha pelo menos um plano de saúde que você aceita (ou desmarque "Aceito plano de saúde").');
     }
     db.prepare('UPDATE professionals SET gender = ?, insurance_plans = ?, services = ?, curriculum = ? WHERE id = ?').run(gender, plans, services, curriculum, u.id);
+    // Versão 2.6: outros endereços de atendimento presencial (até 4, além do principal)
+    if (b.extra_addresses !== undefined) {
+      const extra = hasClinic ? await require('../booking').cleanExtra(b.extra_addresses, u) : [];
+      db.prepare('UPDATE professionals SET extra_addresses = ? WHERE id = ?').run(JSON.stringify(extra), u.id);
+    }
   }
   res.json(ownFor(req, db.prepare('SELECT * FROM professionals WHERE id = ?').get(req.auth.user.id)));
 });

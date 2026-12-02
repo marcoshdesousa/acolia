@@ -181,8 +181,13 @@
     // Agenda: próximo dia livre e o botão de marcar (paciente; visitante é convidado a criar a conta).
     // Profissional vendo outro profissional não marca consulta.
     const nx = p.next_available;
-    const canBook = !p.is_self && p.viewer_role !== 'professional' && p.books_online !== false;
-    const viaChat = !p.is_self && p.viewer_role !== 'professional' && p.books_online === false;
+    // Versão 2.6: online pelo app só com recebimento automático; a presencial marca e paga no consultório
+    const bookAny = p.books_online !== false || !!p.books_presencial;
+    const canBook = !p.is_self && p.viewer_role !== 'professional' && bookAny;
+    const viaChat = !p.is_self && p.viewer_role !== 'professional' && !bookAny;
+    const bookHint = p.books_online !== false && p.books_presencial ? 'Escolha online ou presencial, o dia e o horário. Na presencial você pode pagar no consultório.'
+      : p.books_presencial ? 'Consulta presencial: escolha o dia e o horário e pague no consultório. Para consulta online, mande uma mensagem.'
+        : 'Escolha o dia e o horário e pague pelo Pix para confirmar.';
     if (nx) PRO_CACHE.set(p.id, p);
     // Pausou mensagens e agendamentos: só o aviso (com o "?" que explica). Sem agenda aberta: outro aviso.
     const paused = p.accepts_messages === false;
@@ -191,7 +196,7 @@
       : nx
       ? `<div class="agenda-box"><div>${ic('calendar', 18)} Próximo horário livre: <b>${esc(nx.label)} às ${esc(nx.first)}</b></div>
           ${canBook ? `<button type="button" class="btn block" data-book="${p.id}">${ic('calendar', 18)} Agendar consulta</button>
-          <span class="small muted">Escolha o dia e o horário e pague pelo Pix para confirmar. Pacotes: combine pelo chat.</span>` : viaChat ? '<span class="small muted">Para marcar, mande uma mensagem e combine o horário com o profissional.</span>' : ''}</div>`
+          <span class="small muted">${bookHint}</span>` : viaChat ? '<span class="small muted">Para marcar, mande uma mensagem e combine o horário com o profissional.</span>' : ''}</div>`
       : p.test_only && p.next_hint
         ? `<div class="small muted">🧪 Conta de teste: a agenda deste profissional só abre para o <b>Paciente Teste</b>. Entre com o Paciente Teste para marcar e pagar (pagamento simulado).</div>`
       : `<div class="agenda-box">${Acolia.pauseNote('closed')}${canBook ? '<span class="small muted">Mande uma mensagem para combinar.</span>' : ''}</div>`;
@@ -227,6 +232,11 @@
       clinic = `<div><b>${ic('clinic')} ${esc(p.clinic_name || 'Consultório presencial')}</b><div class="muted">${esc(p.clinic_address)}</div></div>
         ${p.map_embed ? `<div class="mini-map"><iframe src="${esc(p.map_embed)}" title="Mapa: ${esc(p.clinic_name || 'consultório')}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>` : ''}
         ${p.maps_url ? `<a class="btn secondary sm" style="width:max-content" target="_blank" rel="noopener" href="${esc(p.maps_url)}">${ic('pin', 16)} Abrir no Google Maps</a>` : ''}`;
+      // Outros endereços de atendimento (versão 2.6)
+      const more = (p.addresses || []).filter((x) => x.idx > 0);
+      if (more.length) {
+        clinic += `<div class="more-addr"><b class="small">${more.length === 1 ? 'Também atende em' : `Também atende em ${more.length} outros endereços`}</b>${more.map((x) => `<div class="more-addr-item">${ic('pin', 16)}<span>${x.name ? `<b>${esc(x.name)}</b><br>` : ''}${esc(x.address)}<br><span class="muted small">${esc(x.place)}</span>${x.maps_url ? `<br><a class="small" target="_blank" rel="noopener" href="${esc(x.maps_url)}">Abrir no Google Maps</a>` : ''}</span></div>`).join('')}</div>`;
+      }
     }
     const location = `<div class="card flat stack">
         <h3>${ic('pin')} Localização</h3>

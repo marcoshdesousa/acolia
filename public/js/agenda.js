@@ -210,6 +210,11 @@
     // profissional marca pelo chat, Pix ou convênio (plano de saúde, sem cobrança pela Acolia)
     let modality = opts.appt?.modality || 'online';
     let billing = 'pix';
+    // Versão 2.6: endereço (vários consultórios), plano de saúde, "Outro horário" (o profissional marca
+    // fora da agenda), valor e observação (quando o profissional marca com pagamento direto)
+    let addrIdx = opts.appt?.address_idx || 0;
+    let planName = '';
+    let billingTouched = false;
     let placeChecked = false;
     let usePkg = true; // sessão do pacote mensal (quando o paciente tem um valendo no dia)
     // Valor conforme a modalidade (a presencial pode custar diferente)
@@ -219,8 +224,32 @@
     // Ao remarcar, o paciente pode ir para qualquer um dos dois (continua o valor já pago)
     const modOff = (m) => {
       if (mode === 'reschedule') return '';
+      if (mode === 'book') {
+        if (m === 'online') return info.online === false ? 'Sem agenda' : !info.online_bookable ? 'Combine pela conversa' : '';
+        return !info.presencial_open ? 'Sem agenda' : !info.presencial_bookable ? 'Sem agenda' : '';
+      }
       return (m === 'online' ? info.online === false : !info.presencial_open) ? 'Sem agenda' : '';
     };
+    // Formas de pagamento possíveis (paciente: conforme o tipo de consulta; profissional: direto, plano ou Pix pelo app)
+    const payOpts = () => {
+      if (mode === 'book') return (info.pay_options || {})[modality] || [];
+      if (mode !== 'propose') return [];
+      return [...(info.pay_ready ? ['pix'] : []), 'local', ...(info.insurance ? ['convenio'] : [])];
+    };
+    const fixBilling = () => {
+      const o = payOpts();
+      if (!o.length) return;
+      if (!o.includes(billing) || !billingTouched) billing = o.includes(billing) && billingTouched ? billing : o[0];
+    };
+    const PAY_TXT = {
+      local: () => (mode === 'book' ? { icon: 'home', title: 'No consultório', sub: 'Pague direto ao profissional' }
+        : { icon: 'wallet', title: 'Direto com você', sub: modality === 'presencial' ? 'No consultório' : 'Pix, dinheiro ou cartão' }),
+      pix: () => ({ icon: 'pix', title: mode === 'book' ? 'Pelo app agora' : 'Pix pelo app', sub: priceNow() != null ? money(priceNow()) : 'Pix' }),
+      convenio: () => ({ icon: 'shield', title: 'Plano de saúde', sub: info.plans?.length ? `${info.plans.length} plano${info.plans.length === 1 ? '' : 's'}` : 'Convênio' }),
+    };
+    const addrList = () => info?.addresses || [];
+    const curAddr = () => addrList().find((x) => x.idx === addrIdx) || info?.presencial || opts.appt?.location || null;
+    const billTxt = () => (billing === 'convenio' ? `plano de saúde${planName ? ` (${planName})` : ''}` : billing === 'local' ? (modality === 'presencial' ? 'pagamento no consultório' : 'pagamento direto') : priceNow() != null ? money(priceNow()) : '');
 
     // Pacote mensal (se o profissional criou): o que o paciente tem valendo ou os pacotes à venda
     const pkMonday = (date) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
@@ -250,7 +279,12 @@
       if (mode !== 'reschedule') {
         if (info.online === false && info.presencial_open) modality = 'presencial';
         if (!info.presencial_open) modality = 'online';
+        // Paciente: online só com pagamento pelo app; se só a presencial marca pelo app, começa nela
+        if (mode === 'book' && !info.online_bookable && info.presencial_bookable) modality = 'presencial';
+        if (mode === 'propose' && !info.pay_ready && !billingTouched) billing = 'local';
       }
+      if (!addrList().some((x) => x.idx === addrIdx)) addrIdx = 0;
+      fixBilling();
       renderMonth();
     }
 
@@ -273,18 +307,21 @@
             ${optCard({ attr: 'data-mod="presencial"', on: modality === 'presencial', off: !!off.presencial, icon: 'home', title: 'Presencial', sub: off.presencial || (mode === 'reschedule' ? 'No consultório' : priceOf('presencial') != null ? money(priceOf('presencial')) : 'No consultório') })}
           </div>
 
-          ${modality === 'presencial' && info.presencial_open ? `<div class="opt-place">${ic('pin', 18)}<span>${loc.name ? `<b>${esc(loc.name)}</b> · ` : ''}${esc(loc.address)}<br><span class="muted">${esc(loc.place)}</span></span></div>` : ''}` : ''}
-        ${mode === 'propose' && info.insurance ? `<div class="opt-label">Pagamento</div>
-          <div class="opt-grid" role="radiogroup" aria-label="Pagamento">
-            ${optCard({ attr: 'data-bill="pix"', on: billing === 'pix', icon: 'pix', title: 'Pix', sub: 'O paciente paga aqui' })}
-            ${optCard({ attr: 'data-bill="convenio"', on: billing === 'convenio', icon: 'shield', title: 'Convênio', sub: 'Plano de saúde' })}
-          </div>
-          ${billing === 'convenio' ? '<p class="small muted opt-note">Pelo convênio nada é cobrado pela Acolia: a consulta já fica agendada e o paciente acerta com o plano de saúde.</p>' : ''}` : ''}
-        ${mode === 'book' && info.insurance ? `<div class="ins-card"><span class="ins-ic">${ic('shield', 20)}</span>
-            <div><b>Vai usar plano de saúde?</b><p class="small">Não marque por aqui: converse antes com ${esc(proName.split(' ')[0])} pelo chat. Se o seu plano for aceito, ele(a) marca a consulta pelo convênio para você.</p>
-            <button type="button" class="btn sm secondary" data-ins-chat>${ic('chat', 16)} Mandar mensagem</button></div></div>` : ''}`;
+          ${modality === 'presencial' && (info.presencial_open || mode === 'propose') && addrList().length > 1 ? `<div class="opt-label">Endereço</div>
+            <div class="addr-opts" role="radiogroup" aria-label="Endereço">${addrList().map((x) => `<button type="button" class="addr-opt ${x.idx === addrIdx ? 'on' : ''}" data-addr-pick="${x.idx}" role="radio" aria-checked="${x.idx === addrIdx}">${ic('pin', 18)}<span>${x.name ? `<b>${esc(x.name)}</b><br>` : ''}${esc(x.address)}<br><span class="muted small">${esc(x.place)}</span></span></button>`).join('')}</div>`
+            : modality === 'presencial' && (info.presencial_open || mode === 'propose') && curAddr() ? `<div class="opt-place">${ic('pin', 18)}<span>${curAddr().name ? `<b>${esc(curAddr().name)}</b> · ` : ''}${esc(curAddr().address)}<br><span class="muted">${esc(curAddr().place)}</span></span></div>` : ''}` : ''}
+        ${mode === 'book' && info.online !== false && !info.online_bookable && info.presencial_bookable ? `<p class="small muted opt-note">${ic('chat', 15)} A consulta <b>online</b> com ${esc(proName.split(' ')[0])} é combinada pela conversa. <button type="button" class="link-btn" data-ins-chat>Mandar mensagem</button></p>` : ''}
+        ${(mode === 'book' || mode === 'propose') && payOpts().length > 1 ? `<div class="opt-label">Pagamento</div>
+          <div class="opt-grid ${payOpts().length > 2 ? 'three' : ''}" role="radiogroup" aria-label="Pagamento">
+            ${payOpts().map((k) => optCard({ attr: `data-bill="${k}"`, on: billing === k, ...PAY_TXT[k]() })).join('')}
+          </div>` : ''}
+        ${(mode === 'book' || mode === 'propose') && payOpts().length === 1 && billing === 'local' && mode === 'book' ? `<p class="small muted opt-note">${ic('home', 15)} Você paga <b>no consultório</b>, direto ao profissional. Não precisa pagar nada agora.</p>` : ''}
+        ${billing === 'convenio' && (mode === 'book' || mode === 'propose') ? `${info.plans?.length ? `<div class="field" style="margin:10px 0 0"><label for="ag-plan">${mode === 'book' ? 'Qual é o seu plano?' : 'Plano do paciente'}</label>
+            <select id="ag-plan" data-plan><option value="">${mode === 'book' ? 'Escolha o seu plano' : 'Escolha (opcional)'}</option>${info.plans.map((x) => `<option ${x === planName ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>` : ''}
+          <p class="small muted opt-note">Pelo plano de saúde nada é cobrado pela Acolia: a consulta já fica agendada${mode === 'book' ? '. Leve a sua carteirinha do plano e um documento com foto' : ' e o paciente acerta com o plano'}.</p>` : ''}
+        ${billing === 'local' && mode === 'propose' ? '<p class="small muted opt-note">A consulta já fica <b>agendada</b> e o paciente paga direto a você (sem cobrança pela Acolia).</p>' : ''}`;
       // Agenda fechada (online e presencial desligados): as opções aparecem apagadas e o aviso
-      if (!(mode === 'propose' ? info.agenda_ok : info.ready)) {
+      if (!(mode === 'propose' ? info.agenda_ok || (!info.paused && info.pro_free_ok) : info.ready)) {
         page.body.innerHTML = mode === 'propose'
           ? `${head}${choices}<div class="empty-agenda">${ic('calendar', 28)}<b>Sem agenda disponível</b><p class="muted">${info.paused ? 'Você pausou as mensagens e os agendamentos. Ligue <b>"Aceitar mensagens e agendamentos"</b> em <b>Meu perfil</b> para marcar consultas.' : info.needs_payment ? 'Para marcar e receber pelo app, conecte o <b>recebimento automático</b> (Asaas, Mercado Pago ou PagBank) em <b>Consultas</b>. Sem ele, combine o horário com o paciente aqui na conversa.' : 'Abra a sua agenda primeiro: em <b>Consultas → Minha agenda</b>, ligue o atendimento online ou presencial e cadastre os horários (e confira o valor e a forma de receber).'}</p></div>`
           // Paciente: pausou (não recebe mensagens nem agendamentos) ou está sem agenda (pode mandar mensagem)
@@ -302,30 +339,33 @@
             <button type="button" class="icon-btn" data-next aria-label="Próximo mês" ${ym >= maxYm ? 'disabled' : ''}>›</button></div>
           <div class="cal-grid">${WD.map((d) => `<span class="cal-wd">${d}</span>`).join('')}${'<span></span>'.repeat(firstDow)}${info.days.map((d) => {
             const n = Number(d.date.slice(8));
-            const on = d.free > 0;
+            const on = d.free > 0 || (mode === 'propose' && d.date >= info.today);
             // Dia em que o paciente já tem consulta (uma por dia): marcado e, ao tocar, explica
             if (d.taken) return `<button type="button" class="cal-day taken ${sel?.date === d.date ? 'sel' : ''}" data-taken="${d.date}" aria-label="${n}, já tem consulta neste dia">${n}</button>`;
             return `<button type="button" class="cal-day ${on ? 'on' : ''} ${d.date === info.today ? 'today' : ''} ${sel?.date === d.date ? 'sel' : ''}" data-day="${d.date}" ${on ? '' : 'disabled'} aria-label="${n}${on ? `, ${d.free} horário(s) livre(s)` : ', sem horário'}">${n}</button>`;
           }).join('')}</div>
-          <p class="small muted cal-legend"><span class="cal-dot"></span> dias com horário livre · ${info.minutes} min por consulta · ${billing === 'convenio' ? 'convênio' : priceNow() != null ? money(priceNow()) : ''}</p>
+          <p class="small muted cal-legend"><span class="cal-dot"></span> dias com horário livre · ${info.minutes} min por consulta · ${billTxt()}</p>
+          ${mode === 'propose' ? '<p class="small muted cal-legend" style="margin-top:2px">Precisa de um horário fora da agenda? Escolha o dia e toque em <b>Outro horário</b>.</p>' : ''}
           ${info.days.some((d) => d.taken) ? `<p class="small cal-taken-note"><span class="cal-dot taken"></span> ${mode === 'propose' ? 'Este paciente já tem consulta neste dia' : 'Você já tem consulta neste dia'}: cada paciente marca <b>uma consulta por dia</b>.</p>` : ''}
         </div>
         <div data-slots></div>
         <div class="ag-foot" data-foot></div>`;
-      $$('[data-mod]', page.body).forEach((b) => b.addEventListener('click', () => { modality = b.dataset.mod; placeChecked = false; renderMonth(); }));
+      $$('[data-mod]', page.body).forEach((b) => b.addEventListener('click', () => { modality = b.dataset.mod; placeChecked = false; fixBilling(); renderMonth(); }));
       $$('[data-pk-buy]', page.body).forEach((b) => b.addEventListener('click', () => {
         if (opts.visitor) { opts.onNeedAccount?.(); return; }
         buyPackage(info.package_offers.find((o) => String(o.id) === b.dataset.pkBuy), proName, () => loadMonth());
       }));
-      $$('[data-bill]', page.body).forEach((b) => b.addEventListener('click', () => { billing = b.dataset.bill; renderMonth(); }));
-      $('[data-ins-chat]', page.body)?.addEventListener('click', async () => {
+      $$('[data-bill]', page.body).forEach((b) => b.addEventListener('click', () => { billing = b.dataset.bill; billingTouched = true; renderMonth(); }));
+      $$('[data-addr-pick]', page.body).forEach((b) => b.addEventListener('click', () => { addrIdx = Number(b.dataset.addrPick); placeChecked = false; renderMonth(); }));
+      $('[data-plan]', page.body)?.addEventListener('change', (e) => { planName = e.target.value; });
+      $$('[data-ins-chat]', page.body).forEach((x) => x.addEventListener('click', async () => {
         if (opts.visitor) { opts.onNeedAccount?.(); return; }
         try {
           const c = await api('/api/chat/conversations', { method: 'POST', body: { professional_id: proId } });
           await page.close();
           goChat(c.id);
         } catch (ex) { toast(ex.message, 'error'); }
-      });
+      }));
       $('[data-prev]', page.body).addEventListener('click', () => { ym = shiftYm(ym, -1); sel = null; loadMonth(); });
       $('[data-next]', page.body).addEventListener('click', () => { ym = shiftYm(ym, 1); sel = null; loadMonth(); });
       $$('[data-day]', page.body).forEach((b) => b.addEventListener('click', () => pickDay(b.dataset.day)));
@@ -336,7 +376,7 @@
         $('[data-slots]', page.body).innerHTML = `<div class="notice warn small">${mode === 'propose' ? 'Este paciente já tem' : 'Você já tem'} uma consulta marcada para <b>${esc(d.taken.when)}</b>${d.taken.with ? ` com ${esc(d.taken.with)}` : ''}. Cada paciente marca uma consulta por dia: ${mode === 'propose' ? 'escolha outro dia' : 'marque para outro dia'}.</div>`;
         renderFoot();
       }));
-      if (!info.days.some((d) => d.free > 0)) $('[data-slots]', page.body).innerHTML = '<p class="muted center">Nenhum horário livre neste mês. Toque em › para ver o próximo.</p>';
+      if (mode !== 'propose' && !info.days.some((d) => d.free > 0)) $('[data-slots]', page.body).innerHTML = '<p class="muted center">Nenhum horário livre neste mês. Toque em › para ver o próximo.</p>';
       if (sel) pickDay(sel.date, true);
       renderFoot();
     }
@@ -349,7 +389,23 @@
       try { d = await api(`/api/agenda/pro/${proId}/day?date=${date}&${extra}`); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
       if (!keep || sel?.date !== date) sel = sel?.date === date ? sel : { date, dayLabel: d.label };
       box.innerHTML = `<h3 class="slots-title">${esc(d.label)}</h3>${d.slots.length ? `<div class="slots">${d.slots.map((s) => `<button type="button" class="slot ${sel?.start === s.start ? 'sel' : ''}" data-slot="${s.start}" data-label="${s.label}">${s.label}</button>`).join('')}</div>`
-        : '<p class="muted">Os horários deste dia já foram ocupados. Escolha outro dia.</p>'}`;
+        : mode === 'propose' ? '<p class="muted small">Sem horário da agenda livre neste dia. Use <b>Outro horário</b>.</p>' : '<p class="muted">Os horários deste dia já foram ocupados. Escolha outro dia.</p>'}
+        ${mode === 'propose' ? `<div class="free-time"><button type="button" class="btn secondary sm" data-free-open>${ic('clock', 16)} Outro horário</button>
+          <div class="free-row ${sel?.free && sel.date === date ? '' : 'hidden'}" data-free-row><label class="small">Começa às <input type="time" step="300" data-free-time value="${sel?.free && sel.date === date ? esc(sel.label) : ''}"></label>
+            <label class="small">Duração <select data-free-min>${[30, 40, 45, 50, 60, 90, 120].map((m) => `<option value="${m}" ${m === (sel?.minutes || info.minutes) ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div></div>` : ''}`;
+      if (mode === 'propose') {
+        const setFree = () => {
+          const t = $('[data-free-time]', box).value;
+          if (!/^\d{2}:\d{2}$/.test(t)) return;
+          // Horário de Brasília (UTC-3)
+          sel = { date, dayLabel: d.label, start: new Date(`${date}T${t}:00-03:00`).toISOString(), label: t, free: true, minutes: Number($('[data-free-min]', box).value) };
+          $$('[data-slot]', box).forEach((x) => x.classList.remove('sel'));
+          renderFoot();
+        };
+        $('[data-free-open]', box).addEventListener('click', () => { $('[data-free-row]', box).classList.remove('hidden'); $('[data-free-time]', box).focus(); });
+        $('[data-free-time]', box).addEventListener('change', setFree);
+        $('[data-free-min]', box).addEventListener('change', setFree);
+      }
       $$('[data-slot]', box).forEach((b) => b.addEventListener('click', () => {
         sel = { date, dayLabel: d.label, start: b.dataset.slot, label: b.dataset.label };
         $$('[data-slot]', box).forEach((x) => x.classList.toggle('sel', x === b));
@@ -363,7 +419,7 @@
       const foot = $('[data-foot]', page.body);
       if (!foot) return;
       foot.innerHTML = sel?.start
-        ? `<div class="ag-sum"><b>${esc(sel.dayLabel)} às ${esc(sel.label)}</b><span class="muted small">${info.minutes} min · ${billing === 'convenio' ? 'convênio' : priceNow() != null ? money(priceNow()) : ''} · ${modality}</span></div>
+        ? `<div class="ag-sum"><b>${esc(sel.dayLabel)} às ${esc(sel.label)}</b><span class="muted small">${sel.minutes || info.minutes} min · ${billTxt()} · ${modality}</span></div>
            <button type="button" class="btn" data-go>Avançar</button>`
         : '<span class="muted small">Escolha um dia e um horário.</span>';
       $('[data-go]', foot)?.addEventListener('click', confirmStep);
@@ -373,7 +429,8 @@
       if (!rules && !opts.visitor) { try { rules = (await api('/api/agenda/appointments')).rules; } catch { /* usa o padrão */ } }
       page.setTitle(mode === 'reschedule' ? 'Confirmar remarcação' : 'Confirmar consulta');
       const when = `${sel.dayLabel} às ${sel.label}`;
-      const loc = modality === 'presencial' ? (info.presencial || opts.appt?.location) : null;
+      const loc = modality === 'presencial' ? curAddr() : null;
+      if (billing === 'convenio' && mode === 'book' && info.plans?.length && !planName) { toast('Escolha o seu plano de saúde.', 'error', { top: true }); renderMonth(); return; }
       const pk = mode === 'book' ? pkFor(sel.date) : null;
       const pkOk = pk && pkFree(pk, sel.date) > 0;
       const withPkg = pkOk && usePkg;
@@ -383,20 +440,25 @@
             ${optCard({ attr: 'data-pk-use="0"', on: !withPkg, icon: 'pix', title: 'Pagar esta consulta', sub: priceNow() != null ? money(priceNow()) : 'Pix' })}
           </div>${!pkOk ? `<p class="small muted opt-note">Você já marcou as ${pk.per_week} sessões do pacote nesta semana. Escolha um dia de outra semana ou pague esta consulta.</p>` : ''}` : ''}
         <div class="card stack">
-          <div class="row" style="gap:12px">${ic(modality === 'presencial' ? 'home' : 'video', 26)}<div><b style="font-size:1.1rem">${esc(when)}</b><div class="muted small">${esc(proName)} · ${info.minutes} min · consulta ${modality === 'presencial' ? 'presencial' : 'online'}</div></div></div>
+          <div class="row" style="gap:12px">${ic(modality === 'presencial' ? 'home' : 'video', 26)}<div><b style="font-size:1.1rem">${esc(when)}</b><div class="muted small">${esc(mode === 'propose' ? (info.patient?.name || opts.peerName || 'Paciente') : proName)} · ${sel.minutes || info.minutes} min · consulta ${modality === 'presencial' ? 'presencial' : 'online'}${sel.free ? ' · fora da agenda' : ''}</div></div></div>
           ${loc ? `<div class="opt-place">${ic('pin', 18)}<span>${loc.name ? `<b>${esc(loc.name)}</b> · ` : ''}${esc(loc.address)}<br><span class="muted">${esc(loc.place)}</span></span></div>` : ''}
           ${mode === 'reschedule' ? `<p class="small" style="margin:0">${modality !== opts.appt.modality ? `<b>A consulta passa a ser ${modality}.</b> ` : ''}${opts.appt.billing === 'convenio' ? 'A consulta continua pelo convênio.' : 'O valor que você já pagou continua valendo para o novo horário.'}</p>`
-            : billing === 'convenio' ? '<div class="row between"><span>Pagamento</span><b>Convênio (plano de saúde)</b></div>'
+            : billing === 'convenio' ? `<div class="row between"><span>Pagamento</span><b>Plano de saúde${planName ? ` (${esc(planName)})` : ''}</b></div>`
+              : billing === 'local' && mode === 'book' ? `<div class="row between"><span>Pagamento</span><b>No consultório${priceNow() != null ? ` · ${money(priceNow())}` : ''}</b></div><p class="small muted" style="margin:0">Você paga direto ao profissional no dia da consulta.</p>`
+              : billing === 'local' ? `<div class="field" style="margin:0"><label for="ag-price">Valor da consulta <span class="muted small" style="font-weight:600">(opcional)</span></label><input id="ag-price" data-price inputmode="decimal" placeholder="Ex.: 150,00" value="${priceNow() != null ? (priceNow() / 100).toFixed(2).replace('.', ',') : ''}"></div>
+                <div class="row between"><span>Pagamento</span><b>Direto com você</b></div>`
               : withPkg ? `<div class="row between"><span>Pagamento</span><b>Pacote mensal (já pago)</b></div>` : `<div class="row between"><span>Valor da consulta ${modality}</span><b>${money(priceNow())}</b></div>`}
         </div>
         ${mode === 'book' ? `<h3 style="margin:18px 0 6px">Política de agendamento</h3>${policyHtml(rules)}
         <label class="check" style="margin:14px 0"><input type="checkbox" data-accept> Li e aceito a política de agendamento e cancelamento</label>` : ''}
+        ${mode === 'propose' ? `<div class="field" style="margin:12px 0 0"><label for="ag-note">Observação para você <span class="muted small" style="font-weight:600">(opcional, o paciente não vê)</span></label><input id="ag-note" data-note maxlength="300" placeholder="Ex.: primeira consulta, trazer exames"></div>` : ''}
+        ${mode === 'propose' && billing === 'local' ? `<p class="notice info small" style="margin-top:14px">A consulta já fica <b>agendada</b>. O paciente recebe na conversa <b>"Consulta agendada"</b>${modality === 'presencial' ? ' e, logo depois, a localização do consultório com o mapa' : ''}, e paga direto a você.</p>` : ''}
         ${mode === 'propose' && billing === 'convenio' ? `<p class="notice info small" style="margin-top:14px">A consulta já fica <b>agendada</b> (sem Pix). O paciente recebe na conversa <b>"${modality === 'presencial' ? 'Consulta presencial agendada' : 'Consulta agendada'}"</b>${modality === 'presencial' ? ' e, logo depois, a localização do consultório com o mapa' : ''}.</p>` : ''}
-        ${mode === 'propose' && billing !== 'convenio' ? `<p class="notice info small" style="margin-top:14px">O paciente recebe na conversa <b>"Sua consulta está quase pronta"</b>, aceita a política de agendamento e tem ${rules?.PAY_MIN || 10} minutos para pagar. ${info.mode === 'auto' ? 'Ele toca em "Pagar agora" e paga o Pix da sua conta (pagamento automático): quando cair, a consulta é confirmada sozinha.' : 'Ele toca em "Copiar Pix" (sua chave e o valor já vão juntos). Quando o dinheiro cair, toque em <b>Sim</b> em "O paciente fez o pagamento?", em cima do campo de mensagem.'}</p>` : ''}
+        ${mode === 'propose' && billing === 'pix' ? `<p class="notice info small" style="margin-top:14px">O paciente recebe na conversa <b>"Sua consulta está quase pronta"</b>, aceita a política de agendamento e tem ${rules?.PAY_MIN || 10} minutos para pagar. ${info.mode === 'auto' ? 'Ele toca em "Pagar agora" e paga o Pix da sua conta (pagamento automático): quando cair, a consulta é confirmada sozinha.' : 'Ele toca em "Copiar Pix" (sua chave e o valor já vão juntos). Quando o dinheiro cair, toque em <b>Sim</b> em "O paciente fez o pagamento?", em cima do campo de mensagem.'}</p>` : ''}
         <div class="form-error hidden" data-err></div>
         <div class="row" style="gap:10px;margin-top:10px"><button type="button" class="btn secondary" data-back2>Voltar</button>
-          <button type="button" class="btn grow" data-ok ${mode === 'book' ? 'disabled' : ''}>${mode === 'reschedule' ? 'Remarcar' : mode === 'propose' ? (billing === 'convenio' ? 'Agendar pelo convênio' : 'Enviar para o paciente') : opts.visitor ? 'Criar conta e ir para o pagamento' : withPkg ? 'Agendar com o pacote' : `Ir para o pagamento (${info.mode === 'auto' ? 'Pix' : 'Pix pelo chat'})`}</button></div>
-        ${opts.visitor ? '<p class="small muted center" style="margin-top:8px">Para confirmar e pagar, crie a sua conta grátis (ou entre). Depois você volta direto para o pagamento deste horário.</p>' : ''}`;
+          <button type="button" class="btn grow" data-ok ${mode === 'book' ? 'disabled' : ''}>${mode === 'reschedule' ? 'Remarcar' : mode === 'propose' ? (billing === 'convenio' ? 'Agendar pelo plano de saúde' : billing === 'local' ? 'Agendar consulta' : 'Enviar para o paciente') : opts.visitor ? (billing === 'pix' && !withPkg ? 'Criar conta e ir para o pagamento' : 'Criar conta e agendar') : withPkg ? 'Agendar com o pacote' : billing === 'local' ? 'Agendar consulta' : billing === 'convenio' ? 'Agendar pelo plano de saúde' : `Ir para o pagamento (${info.mode === 'auto' ? 'Pix' : 'Pix pelo chat'})`}</button></div>
+        ${opts.visitor ? `<p class="small muted center" style="margin-top:8px">Para confirmar${billing === 'pix' ? ' e pagar' : ''}, crie a sua conta grátis (ou entre). Depois você volta direto ${billing === 'pix' ? 'para o pagamento deste horário' : 'e a consulta fica agendada'}.</p>` : ''}`;
       $('[data-accept]', page.body)?.addEventListener('change', (e) => { $('[data-ok]', page.body).disabled = !e.target.checked; });
       $$('[data-pk-use]', page.body).forEach((b) => b.addEventListener('click', () => { if (b.classList.contains('off')) return; usePkg = b.dataset.pkUse === '1'; confirmStep(); }));
       $('[data-back2]', page.body).addEventListener('click', () => { page.setTitle(mode === 'reschedule' ? 'Remarcar consulta' : 'Agendar consulta'); renderMonth(); });
@@ -409,7 +471,7 @@
           // Presencial: confirma que a pessoa consegue ir até a cidade do consultório (o município do
           // cadastro pode estar desatualizado). "Não" → a consulta vira online.
           if (modality === 'presencial' && !placeChecked && (mode === 'book' || (mode === 'reschedule' && opts.appt.modality !== 'presencial'))) {
-            const loc2 = info.presencial;
+            const loc2 = curAddr() || info.presencial;
             const v = await modal({
               title: 'Consulta presencial',
               html: `<p>A consulta presencial é no consultório em <b>${esc(loc2.place)}</b>:</p><div class="opt-place">${ic('pin', 18)}<span>${loc2.name ? `<b>${esc(loc2.name)}</b> · ` : ''}${esc(loc2.address)}</span></div>
@@ -433,8 +495,9 @@
             return;
           }
           if (mode === 'propose') {
-            const a = await api('/api/agenda/propose', { method: 'POST', body: { conversation_id: opts.conversationId, start: sel.start, modality, billing } });
-            toast(billing === 'convenio' ? 'Consulta agendada pelo convênio ✓' : 'Proposta enviada ao paciente ✓', '', { top: true });
+            const a = await api('/api/agenda/propose', { method: 'POST', body: { conversation_id: opts.conversationId, start: sel.start, modality, billing, address_idx: addrIdx, plan_name: planName || undefined,
+              free_time: sel.free || undefined, minutes: sel.free ? sel.minutes : undefined, price: billing === 'local' ? $('[data-price]', page.body)?.value : undefined, note: $('[data-note]', page.body)?.value || '' } });
+            toast(billing === 'convenio' ? 'Consulta agendada pelo plano de saúde ✓' : billing === 'local' ? 'Consulta agendada ✓' : 'Proposta enviada ao paciente ✓', '', { top: true });
             page.close();
             opts.onDone?.(a);
             return;
@@ -442,14 +505,15 @@
           // Visitante (veio pelo link do profissional): guarda o horário escolhido, cria a conta (ou entra)
           // e volta direto para o pagamento
           if (opts.visitor) {
-            savePending({ pro_id: proId, start: sel.start, modality, when: `${sel.dayLabel} às ${sel.label}` });
+            savePending({ pro_id: proId, start: sel.start, modality, when: `${sel.dayLabel} às ${sel.label}`, billing, plan_name: planName, address_idx: addrIdx });
             btn.disabled = false;
             opts.onNeedAccount?.({ booking: true });
             return;
           }
-          const a = await api('/api/agenda/book', { method: 'POST', body: { professional_id: proId, start: sel.start, accept: true, modality, confirm_place: modality === 'presencial', use_package: withPkg || undefined } });
-          if (a.billing === 'pacote') {
-            toast('Sessão do pacote agendada ✓', '', { top: true });
+          const a = await api('/api/agenda/book', { method: 'POST', body: { professional_id: proId, start: sel.start, accept: true, modality, confirm_place: modality === 'presencial', use_package: withPkg || undefined,
+            billing: withPkg ? undefined : billing, plan_name: billing === 'convenio' ? planName : undefined, address_idx: addrIdx } });
+          if (['pacote', 'local', 'convenio'].includes(a.billing)) {
+            toast(a.billing === 'pacote' ? 'Sessão do pacote agendada ✓' : 'Consulta agendada ✓', '', { top: true });
             page.close();
             opts.onDone?.(a);
             refreshAll();
@@ -485,7 +549,15 @@
     const page = fullPage('Pagamento');
     page.body.innerHTML = `<div class="card stack center"><div class="spinner"></div><p class="muted">Reservando ${esc(p.when || 'o seu horário')}…</p></div>`;
     try {
-      const a = await api('/api/agenda/book', { method: 'POST', body: { professional_id: pro.id, start: p.start, accept: true, modality: p.modality, confirm_place: p.modality === 'presencial' } });
+      const a = await api('/api/agenda/book', { method: 'POST', body: { professional_id: pro.id, start: p.start, accept: true, modality: p.modality, confirm_place: p.modality === 'presencial',
+        billing: p.billing, plan_name: p.plan_name, address_idx: p.address_idx } });
+      if (a.billing === 'local' || a.billing === 'convenio') {
+        page.setTitle('Consulta agendada');
+        page.body.innerHTML = `<div class="card stack center"><div class="big-ic ok">${ic('check', 30)}</div><h2 style="margin:0">Consulta agendada!</h2>
+          <p class="muted">${esc(a.when)} · ${a.modality === 'presencial' ? 'presencial' : 'online'} · ${esc(a.billing_label || '')}</p><button type="button" class="btn" data-ok-done>Ver minhas consultas</button></div>`;
+        $('[data-ok-done]', page.body).addEventListener('click', () => { page.close(); refreshAll(); });
+        return;
+      }
       if (a.mode === 'auto') payScreen(page, a);
       else manualSent(page, a);
     } catch (e) {
@@ -663,8 +735,8 @@
   async function cancelDialog(a) {
     const { reasons, rules } = await api('/api/agenda/appointments');
     const byPro = a.status === 'aguardando_paciente';
-    const conv = a.billing === 'convenio';
-    const how = conv ? 'Consulta pelo convênio: nada foi cobrado aqui, é só cancelar.' : a.mode === 'auto' ? 'O valor volta automaticamente para o seu Pix.' : 'O profissional devolve o valor pelo Pix e manda o comprovante aqui na conversa.';
+    const conv = a.billing === 'convenio' || a.billing === 'local';
+    const how = conv ? (a.billing === 'local' ? 'O pagamento é direto com o profissional: nada foi cobrado aqui, é só cancelar.' : 'Consulta pelo plano de saúde: nada foi cobrado aqui, é só cancelar.') : a.mode === 'auto' ? 'O valor volta automaticamente para o seu Pix.' : 'O profissional devolve o valor pelo Pix e manda o comprovante aqui na conversa.';
     const res = await modal({
       title: byPro ? (conv ? 'Cancelar consulta' : 'Quero o reembolso') : 'Cancelar consulta',
       html: `<p><b>${esc(a.when)}</b> com ${esc(a.professional.name)}</p>
@@ -718,7 +790,7 @@
         case 'choose': {
           const v = await modal({
             title: 'O profissional não poderá atender', html: `<p>${esc(a.professional.name)} avisou que não poderá atender <b>${esc(a.when)}</b>${a.cancel_detail ? ` (“${esc(a.cancel_detail)}”)` : ''}. O que você prefere?</p>`,
-            actions: [{ label: 'Remarcar', value: 'remarcar', class: 'secondary' }, { label: a.billing === 'convenio' ? 'Cancelar' : 'Quero o reembolso', value: 'reembolso' }],
+            actions: [{ label: 'Remarcar', value: 'remarcar', class: 'secondary' }, { label: a.billing === 'convenio' || a.billing === 'local' ? 'Cancelar' : 'Quero o reembolso', value: 'reembolso' }],
           });
           if (v === 'remarcar') openBooking({ mode: 'reschedule', appt: a, onDone: refreshAll });
           if (v === 'reembolso') await cancelDialog(a);
@@ -803,7 +875,7 @@
       if (c.copy_pix) out.push(b('copy_pix', `${ic('pix', 16)} Copiar Pix · ${money(a.price_cents)}`, ''));
       else if (c.accept) out.push(b('accept', `${ic('pix', 16)} Pagar agora`, ''));
       else if (c.pay) out.push(b('pay', `${ic('pix', 16)} Pagar agora`, ''));
-      if (c.choose) out.push(b('choose', a.billing === 'convenio' ? 'Escolher: cancelar ou remarcar' : 'Escolher: reembolso ou remarcar', ''));
+      if (c.choose) out.push(b('choose', a.billing === 'convenio' || a.billing === 'local' ? 'Escolher: cancelar ou remarcar' : 'Escolher: reembolso ou remarcar', ''));
       if (c.retry) { out.push(b('retry_yes', 'Sim, quero tentar de novo', '')); out.push(b('retry_no', 'Não')); }
       if (c.reschedule) out.push(b('reschedule', 'Remarcar'));
       if (c.switch_type) out.push(b('switch_type', a.modality === 'presencial' ? `${ic('video', 16)} Trocar para online` : `${ic('home', 16)} Trocar para presencial`));
@@ -894,11 +966,13 @@
     // Versão 1.2.1: presencial e convênio
     if (m.event === 'agendada' && a.modality === 'presencial') {
       title = '✅ Consulta presencial agendada';
-      text = (x, r) => `${x.billing === 'convenio' ? 'Pelo convênio (plano de saúde). ' : 'Pagamento aprovado. '}${r === 'patient' ? 'Vá ao consultório no dia e horário marcados: o endereço e o mapa estão logo abaixo e em "Ver".' : 'O paciente recebeu o endereço e o mapa do consultório.'}`;
+      text = (x, r) => `${x.billing === 'convenio' ? `Pelo plano de saúde${x.plan_name ? ` (${esc(x.plan_name)})` : ''}. ` : x.billing === 'local' ? (r === 'patient' ? `Pagamento no consultório${x.price_cents != null ? ` (${money(x.price_cents)})` : ''}, direto ao profissional. ` : `O paciente paga no consultório${x.price_cents != null ? ` (${money(x.price_cents)})` : ''}. `) : x.billing === 'pacote' ? 'Sessão do pacote mensal (já paga). ' : 'Pagamento aprovado. '}${r === 'patient' ? 'Vá ao consultório no dia e horário marcados: o endereço e o mapa estão logo abaixo e em "Ver".' : 'O paciente recebeu o endereço e o mapa do consultório.'}`;
     } else if (m.event === 'agendada' && a.billing === 'convenio') {
-      text = () => 'Pelo convênio (plano de saúde): nada é cobrado aqui. O link da chamada aparece aqui 5 minutos antes.';
-    } else if (m.event === 'cancelada' && m.extra === 'convenio') {
-      text = () => 'Consulta pelo convênio cancelada. O horário foi liberado.';
+      text = () => `Pelo plano de saúde${a.plan_name ? ` (${esc(a.plan_name)})` : ''}: nada é cobrado aqui. O link da chamada aparece aqui 5 minutos antes.`;
+    } else if (m.event === 'agendada' && a.billing === 'local') {
+      text = (x, r) => `${r === 'patient' ? 'O pagamento é direto com o profissional' : 'O paciente paga direto a você'}${a.price_cents != null ? ` (${money(a.price_cents)})` : ''}: nada é cobrado aqui. O link da chamada aparece aqui 5 minutos antes.`;
+    } else if (m.event === 'cancelada' && (m.extra === 'convenio' || m.extra === 'local')) {
+      text = () => 'Consulta cancelada. Nada foi cobrado pela Acolia. O horário foi liberado.';
     } else if (m.event === 'agendada' && a.billing === 'pacote') {
       text = () => 'Sessão do pacote mensal: já está paga. O link da chamada aparece aqui 5 minutos antes.';
     } else if (m.event === 'cancelada' && m.extra === 'pacote') {
@@ -940,7 +1014,7 @@
     modal({
       title: a.modality === 'presencial' ? 'Consulta presencial' : 'Consulta online',
       html: `<div class="row" style="gap:10px;align-items:center">${avatar(other.name, other.photo, 'sm')}<div><b>${esc(other.name)}</b><div class="small muted">${esc(a.when)} · ${a.minutes} min</div></div></div>
-        <div style="margin:10px 0">${badge(a)} <span class="small muted">· ${a.billing === 'convenio' ? 'Convênio (plano de saúde)' : a.price_cents != null ? `${money(a.price_cents)} · Pix` : ''}</span></div>
+        <div style="margin:10px 0">${badge(a)} <span class="small muted">· ${a.billing === 'convenio' || a.billing === 'local' ? esc(a.billing_label || '') + (a.billing === 'local' && a.price_cents != null ? ` · ${money(a.price_cents)}` : '') : a.price_cents != null ? `${money(a.price_cents)} · Pix` : ''}</span></div>
         ${a.modality === 'presencial' ? locationHtml(a.location) : '<p class="small muted">O link da chamada aparece na conversa 5 minutos antes.</p>'}
         ${role === 'patient' && a.can?.switch_note ? `<p class="small muted" style="margin:10px 0 0">${esc(a.can.switch_note)}</p>` : ''}
         <div class="bk-actions" style="margin-top:12px">${buttons(a, role)}</div>`,
@@ -967,7 +1041,7 @@
     const html = cache.length ? cache.map((a) => {
       const other = role === 'patient' ? a.professional : a.patient;
       return `<div class="appt-item" data-appt="${a.id}">
-        <div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap">${avatar(other.name, other.photo, 'sm')}<div class="grow" style="min-width:0"><b>${esc(other.name)}</b><div class="small muted">${esc(a.when)} · ${a.minutes} min · ${a.modality === 'presencial' ? 'presencial' : 'online'}${a.billing === 'convenio' ? ' · convênio' : ''}</div><div style="margin-top:4px">${badge(a)}</div></div></div>
+        <div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap">${avatar(other.name, other.photo, 'sm')}<div class="grow" style="min-width:0"><b>${esc(other.name)}</b><div class="small muted">${esc(a.when)} · ${a.minutes} min · ${a.modality === 'presencial' ? 'presencial' : 'online'}${a.billing === 'convenio' ? ' · plano de saúde' : a.billing === 'local' ? (a.modality === 'presencial' ? ' · paga no consultório' : ' · pagamento direto') : ''}${a.note ? ` · ${esc(a.note)}` : ''}</div><div style="margin-top:4px">${badge(a)}</div></div></div>
         ${a.modality === 'presencial' && ['confirmada', 'aguardando_paciente'].includes(a.status) ? locationHtml(a.location, { map: false }) : ''}
         ${a.status === 'confirmada' ? `<div class="small appt-left">Faltam <b data-cd="${esc(a.start_at)}">${countdown(Date.parse(a.start_at) - now())}</b></div>` : ''}
         ${a.status === 'confirmada' && role === 'patient' && !a.can.reschedule && !a.can.cancel ? `<div class="small muted">${a.reschedules >= a.max_reschedules ? 'Você já remarcou uma vez.' : ''} ${Date.parse(a.start_at) - now() <= 30 * 60000 ? 'Faltam 30 minutos ou menos: não dá mais para remarcar nem pedir reembolso.' : ''}</div>` : ''}

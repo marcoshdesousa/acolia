@@ -104,11 +104,9 @@ function autoPayment(proId) {
 // Consultório (consulta presencial): só quem marcou "Atende presencialmente" e cadastrou o endereço
 // Presencial aberta para marcar: tem consultório e "Disponível para atendimento presencial" ligado
 const presencialOpen = (pro) => !!clinicOf(pro) && pro.presencial_on !== 0;
-function clinicOf(pro) {
-  if (!pro || !pro.has_clinic || !String(pro.clinic_address || '').trim()) return null;
-  const m = require('./serialize').clinicMap(pro);
-  return { name: pro.clinic_name || '', address: pro.clinic_address, city: pro.city || '', state: pro.state || '',
-    place: [pro.city, pro.state].filter(Boolean).join(' - '), maps_url: m.maps_url, map_embed: m.map_embed };
+// Versão 2.6: vários endereços (idx 0 = o principal; ver server/booking.js)
+function clinicOf(pro, idx = 0) {
+  return require('./booking').addressAt(pro, idx);
 }
 // Valor da consulta conforme a modalidade (presencial pode ter valor diferente)
 function priceFor(pro, modality) {
@@ -126,8 +124,8 @@ function modalityChange(a, to) {
   return { ok: true };
 }
 // Mensagem automática com o local da consulta (nome, endereço e mapa)
-function sendLocation(c, pro) {
-  const loc = clinicOf(pro);
+function sendLocation(c, pro, idx = 0) {
+  const loc = clinicOf(pro, idx);
   if (!c || !loc) return null;
   return require('./routes/chat').sendMessage(c, 'professional', pro.name, 'location', JSON.stringify(loc));
 }
@@ -388,16 +386,17 @@ function pushText(body) {
   if (event === 'agendada') {
     const a = getAppt(id);
     if (a?.modality === 'presencial') return `📍 Consulta presencial agendada: ${fmtWhen(ms(a.start_at))}`;
-    if (a?.billing === 'convenio') return `✅ Consulta agendada pelo convênio: ${fmtWhen(ms(a.start_at))}`;
+    if (a?.billing === 'convenio') return `✅ Consulta agendada pelo plano de saúde: ${fmtWhen(ms(a.start_at))}`;
+    if (a?.billing === 'local') return `✅ Consulta agendada: ${fmtWhen(ms(a.start_at))}`;
     if (a?.billing === 'pacote') return `✅ Sessão do pacote agendada: ${fmtWhen(ms(a.start_at))}`;
   }
   return PUSH[event] || 'Consulta';
 }
 // Consulta confirmada: o cartão "agendada" e, se for presencial, a localização logo em seguida
 function announceConfirmed(a) {
-  post(a, 'patient', 'agendada', a.billing === 'convenio' || a.billing === 'pacote' ? a.billing : '');
+  post(a, a.origin === 'profissional' ? 'professional' : 'patient', 'agendada', require('./booking').offApp(a) ? a.billing : '');
   if (a.modality === 'presencial' && a.conversation_id) {
-    sendLocation(db.prepare('SELECT * FROM conversations WHERE id = ?').get(a.conversation_id), getPro(a.professional_id));
+    sendLocation(db.prepare('SELECT * FROM conversations WHERE id = ?').get(a.conversation_id), getPro(a.professional_id), a.address_idx || 0);
   }
 }
 
@@ -472,8 +471,9 @@ async function checkPayment(a, { force = false } = {}) {
 // e manda a foto do comprovante na conversa)
 function refund(a, reason, detail = '') {
   const fields = { cancel_reason: reason, cancel_detail: detail || null };
-  if (a.billing === 'convenio' || a.billing === 'pacote') {
-    // Pelo convênio não houve pagamento pela Acolia: só cancela. Do pacote: a sessão volta para o pacote.
+  if (require('./booking').offApp(a)) {
+    // Pelo convênio (ou pago direto ao profissional) não houve pagamento pela Acolia: só cancela.
+    // Do pacote: a sessão volta para o pacote.
     const upd = setStatus(a.id, { ...fields, status: 'cancelada', hold_until: null });
     post(upd, 'patient', 'cancelada', a.billing);
     notifyBoth(upd);
@@ -754,7 +754,11 @@ function view(a, role) {
     mode: a.mode,
     modality: a.modality || 'online',
     billing: a.billing || 'pix',
-    location: a.modality === 'presencial' ? clinicOf(pro) : null,
+    location: a.modality === 'presencial' ? clinicOf(pro, a.address_idx || 0) : null,
+    address_idx: a.address_idx || 0,
+    plan_name: a.plan_name || '',
+    note: role === 'professional' ? a.note || '' : '',
+    billing_label: require('./booking').billingLabel(a),
     // Para a troca online → presencial: o paciente vê o endereço antes de confirmar
     switch_location: role === 'patient' && a.modality !== 'presencial' && a.status === 'confirmada' ? clinicOf(pro) : null,
     origin: a.origin,

@@ -1798,3 +1798,31 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 
 .hp-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .hp-add[hidden] { display: none; }
+
+/* Versão 2.6: outros endereços */
+.addr-list { display: grid; gap: 10px; }
+.addr-row { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line, #e3e8e6); border-radius: 14px; background: #fafbfa; }
+.addr-row input, .addr-row select { width: 100%; }
+
+.ag-ways { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.ag-ways li { display: flex; gap: 6px; align-items: flex-start; }
+.ag-ways svg { flex: none; margin-top: 2px; }
+.pp-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; margin-top: 8px; }
+.pp-item { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border: 1px solid var(--line, #e3e8e6); border-radius: 12px; background: #fff; cursor: pointer; color: inherit; font: inherit; }
+.pp-item[hidden] { display: none; }
+.pp-item span { display: grid; }
+
+.addr-opts { display: grid; gap: 8px; }
+.addr-opt { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 12px; border: 1.5px solid var(--line, #dfe6e3); border-radius: 14px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.addr-opt.on { border-color: #2e5a4f; background: #eef4f1; }
+.addr-opt svg { flex: none; margin-top: 2px; }
+.opt-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.free-time { margin-top: 12px; display: grid; gap: 8px; }
+.free-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.free-row.hidden { display: none; }
+.free-row input, .free-row select { margin-left: 6px; }
+@media (max-width: 420px) { .opt-grid.three { grid-template-columns: 1fr 1fr; } }
+
+.more-addr { display: grid; gap: 8px; border-top: 1px solid var(--line, #e3e8e6); padding-top: 10px; }
+.more-addr-item { display: flex; gap: 8px; align-items: flex-start; }
+.more-addr-item svg { flex: none; margin-top: 2px; }

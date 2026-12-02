@@ -1,0 +1,227 @@
+'use strict';
+// Versão 2.5/2.6: formas de marcar e pagar a consulta, vários endereços, plano de saúde,
+// marcação pelo profissional ("Outro horário"), gênero e filtro por plano.
+// (Sem ALLOW_MANUAL_PIX: é o comportamento do site.)
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'acolia-booking-'));
+process.env.DATA_DIR = tmp;
+process.env.ADMIN_USER = 'admin';
+process.env.ADMIN_PASSWORD = 'senha-admin-123';
+process.env.FIRST_PASSWORD = 'off';
+process.env.FREE_TRIAL = 'off';
+process.env.TEST_ACCOUNTS = '0';
+process.env.SKIP_OWNER_TEST = '1';
+delete process.env.ALLOW_MANUAL_PIX;
+
+const { start } = require('../server');
+const G = require('../server/agenda');
+let server;
+let base;
+let AUTO_CPF = 500;
+function nextCpf() {
+  const d = String(300000000 + (++AUTO_CPF));
+  const dv = (x) => { let t = 0; for (let i = 0; i < x.length; i++) t += +x[i] * (x.length + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; };
+  const a = d + dv(d);
+  return a + dv(a);
+}
+function client() {
+  let cookie = '';
+  const call = async (method, url, body) => {
+    if (method === 'POST' && url === '/api/auth/patient/register' && body && !('phone' in body)) body = { ...body, phone: '11988887777' };
+    if (method === 'POST' && url === '/api/admin/professionals' && body && !('cpf' in body)) body = { ...body, cpf: nextCpf() };
+    const res = await fetch(base + url, {
+      method,
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    return { status: res.status, data: await res.json().catch(() => null) };
+  };
+  return { get: (u) => call('GET', u), post: (u, b = {}) => call('POST', u, b), put: (u, b = {}) => call('PUT', u, b) };
+}
+
+// Segunda-feira, 07/01/2030, 09:00 em Brasília
+let clock = Date.parse('2030-01-07T12:00:00.000Z');
+const at = (date, hm) => new Date(Date.parse(`${date}T${hm}:00.000Z`) + 3 * 3600e3).toISOString();
+
+before(async () => {
+  const origLog = console.log;
+  console.log = () => {};
+  server = await start(0);
+  console.log = origLog;
+  base = `http://localhost:${server.address().port}`;
+  G._setNow(() => clock);
+});
+after(() => {
+  server.closeAllConnections?.();
+  server.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+const admin = client();
+const MAPS = 'https://www.google.com/maps/place/Av.+Paulista,+1000/@-23.5649,-46.6519,17z';
+async function mkPro(name, email, phone, crp, extra = {}) {
+  const r = await admin.post('/api/admin/professionals', { name, profession: 'Psicólogo(a)', registry: crp, email, phone, state: 'SP', city: 'Campinas', specialties: ['Ansiedade'] });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const cl = client();
+  await cl.post('/api/auth/professional/login', { login: r.data.code, password: r.data.password });
+  const prof = await cl.put('/api/professional/profile', { name, phone, state: 'SP', city: 'Campinas', bio: '', price: '150', specialties: ['Ansiedade'], ...extra });
+  assert.equal(prof.status, 200, JSON.stringify(prof.data));
+  return { cl, id: r.data.id, me: prof.data };
+}
+async function mkPatient(name, cpf) {
+  const cl = client();
+  const r = await cl.post('/api/auth/patient/register', { name, cpf, state: 'SP', city: 'Campinas', birth_date: '1990-01-01', password: 'senha123', gender: 'feminino' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  return cl;
+}
+const STARTS = { 1: ['08:00', '09:00', '10:00', '14:00'], 2: ['08:00', '09:00', '10:00', '14:00'], 3: ['08:00', '09:00', '10:00', '14:00'] };
+
+let C; // profissional com consultório (2 endereços), sem recebimento automático, aceita Unimed
+let ana;
+let bia;
+
+test('perfil: gênero, planos de saúde, serviços, currículo e outros endereços', async () => {
+  await admin.post('/api/auth/admin/login', { username: 'admin', password: 'senha-admin-123' });
+  C = await mkPro('Clara Consultorio Reis', 'clara.cons@example.com', '11933334444', 'CRP 06/61001', {
+    gender: 'feminino', has_clinic: true, clinic_name: 'Clínica Centro', clinic_address: 'Rua das Flores, 100, Centro', maps_url: MAPS, presencial_price: 'same',
+    accepts_insurance: true, insurance_plans: ['Unimed', 'AMS', 'Plano Regional Campinas'],
+    services: [{ name: 'Primeira consulta', price: '200,00' }, { name: 'Retorno', price: '150' }],
+    curriculum: 'Psicologia — PUC-Campinas (2012)\nEspecialização em TCC (2015)',
+    extra_addresses: [{ name: 'Consultório Cambuí', address: 'Rua Coronel Quirino, 500, Cambuí', state: 'SP', city: 'Campinas' }],
+  });
+  const me = C.me;
+  assert.equal(me.gender, 'feminino');
+  assert.deepEqual(me.insurance_plans, ['Unimed', 'Saúde Petrobras (AMS)', 'Plano Regional Campinas'], 'apelido vira o nome da lista; plano digitado fica');
+  assert.deepEqual(me.services, [{ name: 'Primeira consulta', price_cents: 20000 }, { name: 'Retorno', price_cents: 15000 }]);
+  assert.equal(me.extra_addresses.length, 1);
+  // Aceito plano de saúde sem nenhum plano marcado: pede para escolher
+  const bad = await C.cl.put('/api/professional/profile', { name: 'Clara Consultorio Reis', phone: '11933334444', state: 'SP', city: 'Campinas', price: '150', specialties: ['Ansiedade'], has_clinic: true,
+    clinic_name: 'Clínica Centro', clinic_address: 'Rua das Flores, 100, Centro', maps_url: MAPS, accepts_insurance: true, insurance_plans: [] });
+  assert.equal(bad.status, 400);
+  // Gênero antigo vira "outro"
+  const X = require('../server/profileExtras');
+  assert.equal(X.gender('nao_binario'), 'outro');
+  assert.equal(X.gender('qualquer'), '');
+  // O plano digitado aparece na lista do filtro
+  const cfg = await client().get('/api/config');
+  assert.ok(cfg.data.health_plans.includes('Plano Regional Campinas'));
+  assert.deepEqual(cfg.data.genders.map((g) => g.key), ['masculino', 'feminino', 'outro']);
+  ana = await mkPatient('Ana Lima Castro', '529.982.247-25');
+  bia = await mkPatient('Bia Rocha Nunes', '111.444.777-35');
+  // Visitante: serviços sem valor; com conta: com valor
+  const vis = await client().get(`/api/professionals/${C.id}`);
+  assert.deepEqual(vis.data.services, [{ name: 'Primeira consulta' }, { name: 'Retorno' }]);
+  const logged = await ana.get(`/api/professionals/${C.id}`);
+  assert.equal(logged.data.services[0].price_cents, 20000);
+  assert.equal(logged.data.addresses.length, 2);
+  assert.match(logged.data.curriculum, /PUC-Campinas/);
+});
+
+test('filtro: gênero e plano de saúde', async () => {
+  const pub = client();
+  let r = await pub.get('/api/professionals?gender=feminino');
+  assert.ok(r.data.items.some((p) => p.id === C.id));
+  r = await pub.get('/api/professionals?gender=masculino');
+  assert.ok(!r.data.items.some((p) => p.id === C.id));
+  r = await pub.get(`/api/professionals?pay=plano&plan=${encodeURIComponent('Unimed')}`);
+  assert.ok(r.data.items.some((p) => p.id === C.id));
+  r = await pub.get(`/api/professionals?pay=plano&plan=${encodeURIComponent('Saúde Petrobras (AMS)')}`);
+  assert.ok(r.data.items.some((p) => p.id === C.id));
+  r = await pub.get(`/api/professionals?pay=plano&plan=${encodeURIComponent('Omint')}`);
+  assert.ok(!r.data.items.some((p) => p.id === C.id), 'ninguém pelo Omint');
+});
+
+test('presencial sem recebimento automático: marca e paga no consultório; online é pela conversa', async () => {
+  let r = await C.cl.put('/api/agenda/settings', { starts: STARTS, session_minutes: 50, online: true, presencial: true });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.bookable.online, false, 'online sem recebimento automático: pela conversa');
+  assert.equal(r.data.bookable.presencial, true);
+  assert.equal(r.data.addresses.length, 2);
+  r = await ana.get(`/api/agenda/pro/${C.id}/month?ym=2030-01`);
+  assert.equal(r.data.ready, true);
+  assert.equal(r.data.online_bookable, false);
+  assert.equal(r.data.presencial_bookable, true);
+  assert.deepEqual(r.data.pay_options.presencial, ['local', 'convenio']);
+  assert.deepEqual(r.data.pay_options.online, []);
+  // Perfil: dá para marcar a presencial pelo app
+  const prof = await ana.get(`/api/professionals/${C.id}`);
+  assert.equal(prof.data.books_presencial, true);
+  assert.equal(prof.data.books_online, false);
+  // Online: manda mensagem
+  r = await ana.post('/api/agenda/book', { professional_id: C.id, start: at('2030-01-08', '09:00'), accept: true, modality: 'online' });
+  assert.equal(r.status, 409);
+  assert.match(r.data.error, /conversa/);
+  // Presencial no 2º endereço, pagamento no consultório: já fica agendada
+  r = await ana.post('/api/agenda/book', { professional_id: C.id, start: at('2030-01-08', '09:00'), accept: true, modality: 'presencial', confirm_place: true, billing: 'local', address_idx: 1 });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.status, 'confirmada');
+  assert.equal(r.data.billing, 'local');
+  assert.equal(r.data.billing_label, 'Pagamento no consultório');
+  assert.equal(r.data.price_cents, 15000);
+  assert.equal(r.data.location.name, 'Consultório Cambuí');
+  const id = r.data.id;
+  // Pagar pelo app não existe para este profissional
+  r = await bia.post('/api/agenda/book', { professional_id: C.id, start: at('2030-01-08', '10:00'), accept: true, modality: 'presencial', confirm_place: true, billing: 'pix' });
+  assert.equal(r.status, 201, 'sem pagamento pelo app: vai para o consultório');
+  assert.equal(r.data.billing, 'local');
+  // Cancelar: nada foi cobrado pela Acolia, só cancela (sem reembolso)
+  r = await ana.post(`/api/agenda/appointments/${id}/cancel`, { reason: 'horario' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.status, 'cancelada');
+  assert.equal(r.data.refund_status, null);
+});
+
+test('plano de saúde: o paciente escolhe um plano que o profissional aceita', async () => {
+  let r = await ana.post('/api/agenda/book', { professional_id: C.id, start: at('2030-01-09', '09:00'), accept: true, modality: 'presencial', confirm_place: true, billing: 'convenio', plan_name: 'Amil' });
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /Amil/);
+  r = await ana.post('/api/agenda/book', { professional_id: C.id, start: at('2030-01-09', '09:00'), accept: true, modality: 'presencial', confirm_place: true, billing: 'convenio', plan_name: 'unimed' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.billing, 'convenio');
+  assert.equal(r.data.plan_name, 'Unimed');
+  assert.equal(r.data.price_cents, null);
+  assert.equal(r.data.location.name, 'Clínica Centro');
+});
+
+test('profissional marca para o paciente sem recebimento automático (e em "Outro horário")', async () => {
+  const convs = (await C.cl.get('/api/chat/conversations')).data.items;
+  const conv = convs.find((c) => /Bia/.test(c.peer.name));
+  assert.ok(conv, 'conversa com a Bia');
+  // Pix pelo app: não dá (sem recebimento automático)
+  let r = await C.cl.post('/api/agenda/propose', { conversation_id: conv.id, start: at('2030-01-09', '14:00'), modality: 'online' });
+  assert.equal(r.status, 409);
+  // Pagamento direto, horário da agenda
+  r = await C.cl.post('/api/agenda/propose', { conversation_id: conv.id, start: at('2030-01-09', '14:00'), modality: 'online', billing: 'local', note: 'Retorno' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.status, 'confirmada');
+  assert.equal(r.data.note, 'Retorno');
+  assert.equal(r.data.billing_label, 'Pagamento direto com o profissional');
+  // Outro horário (fora da agenda: 19:30), com valor e duração escolhidos
+  r = await C.cl.post('/api/agenda/propose', { conversation_id: conv.id, start: at('2030-01-10', '19:30'), modality: 'presencial', billing: 'local', free_time: true, minutes: 60, price: '180,00', address_idx: 1 });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.minutes, 60);
+  assert.equal(r.data.price_cents, 18000);
+  assert.equal(r.data.location.name, 'Consultório Cambuí');
+  // Não pode bater com outra consulta (do profissional) nem dar 2 no mesmo dia para o paciente
+  const ana2 = (await C.cl.get('/api/chat/conversations')).data.items.find((c) => /Ana/.test(c.peer.name));
+  r = await C.cl.post('/api/agenda/propose', { conversation_id: ana2.id, start: at('2030-01-10', '20:00'), modality: 'online', billing: 'local', free_time: true, minutes: 50 });
+  assert.equal(r.status, 409);
+  assert.match(r.data.error, /19:30/);
+  r = await C.cl.post('/api/agenda/propose', { conversation_id: conv.id, start: at('2030-01-10', '08:00'), modality: 'online', billing: 'local', free_time: true });
+  assert.equal(r.status, 409, 'uma consulta por dia');
+  // No passado: não
+  r = await C.cl.post('/api/agenda/propose', { conversation_id: ana2.id, start: at('2030-01-07', '08:00'), modality: 'online', billing: 'local', free_time: true });
+  assert.equal(r.status, 400);
+});
+
+test('secretária: ninguém cria mais', async () => {
+  const r = await C.cl.post('/api/professional/secretary', {});
+  assert.equal(r.status, 410);
+});

@@ -175,6 +175,21 @@
     $$('[data-sv-name]', svBox).pop().focus();
   });
   svBox.addEventListener('click', (e) => { if (e.target.closest('[data-sv-del]')) e.target.closest('.sv-row').remove(); });
+  // Outros endereços (versão 2.6): até 4, além do principal
+  const addrBox = $('[data-addr-list]', form);
+  function renderAddrs(list) {
+    addrBox.innerHTML = list.map((x, i) => `<div class="addr-row card flat" data-addr>
+        <div class="row between"><b class="small">Endereço ${i + 2}</b><button type="button" class="icon-btn" data-addr-del aria-label="Tirar este endereço">${ICONS.trash || '×'}</button></div>
+        <input data-a="name" maxlength="120" placeholder="Nome do local (ex.: Clínica Centro)" aria-label="Nome do local" value="${esc(x.name || '')}">
+        <input data-a="address" maxlength="250" placeholder="Rua, número, bairro" aria-label="Endereço completo" value="${esc(x.address || '')}">
+        <div class="grid-uf"><select data-a="state" aria-label="Estado">${ufOptions(x.state || me.state, 'UF')}</select><input data-a="city" placeholder="Município" aria-label="Município" value="${esc(x.city || me.city || '')}"></div>
+        <input data-a="maps_url" maxlength="1000" inputmode="url" placeholder="Link do Google Maps (opcional)" aria-label="Link do Google Maps" value="${esc(x.maps_url || '')}">
+      </div>`).join('');
+    $('[data-addr-add]', form).hidden = list.length >= 4;
+  }
+  const readAddrs = () => $$('[data-addr]', addrBox).map((r) => Object.fromEntries($$('[data-a]', r).map((i) => [i.dataset.a, i.value.trim()])));
+  $('[data-addr-add]', form).addEventListener('click', () => { const l = readAddrs(); if (l.length >= 4) return; renderAddrs([...l, {}]); $$('[data-a="name"]', addrBox).pop().focus(); });
+  addrBox.addEventListener('click', (e) => { if (e.target.closest('[data-addr-del]')) { e.target.closest('[data-addr]').remove(); $('[data-addr-add]', form).hidden = readAddrs().length >= 4; } });
   function fillProfile() {
     $('[data-legal-name]').textContent = me.legal_name || me.name;
     Acolia.namePicker($('[data-name-picker]'), { full: me.legal_name || me.name, value: me.name, input: form.name });
@@ -196,6 +211,7 @@
     hpSel = new Set(me.insurance_plans || []);
     renderPlans();
     renderServices(me.services || []);
+    renderAddrs(me.extra_addresses || []);
     $('[data-accepts-messages]').checked = me.accepts_messages !== false;
     form.clinic_name.value = me.clinic_name;
     form.clinic_address.value = me.clinic_address;
@@ -227,6 +243,7 @@
     if (d.accepts_insurance && !hpSel.size) throw new Error('Marque os planos de saúde que você aceita (ou desligue "Aceito plano de saúde").');
     d.insurance_plans = [...hpSel];
     d.services = readServices().filter((s) => s.name);
+    d.extra_addresses = d.has_clinic ? readAddrs().filter((x) => x.name || x.address) : [];
     me = await api('/api/professional/profile', { method: 'PUT', body: d });
     renderMe();
     toast('Perfil salvo!');
@@ -575,7 +592,7 @@
       api('/api/professional/verified-seen', { method: 'POST' }).catch(() => {});
     }, 1200);
   }
-  const agendaPro = AcoliaAgendaPro.mount({ appts: $('[data-appts]'), agenda: $('[data-agenda-card]'), asaas: $('[data-asaas-card]'), secretary: isSec });
+  const agendaPro = AcoliaAgendaPro.mount({ appts: $('[data-appts]'), agenda: $('[data-agenda-card]'), asaas: $('[data-asaas-card]'), secretary: isSec, getMe: () => me });
   // Chamadas (câmera): só o profissional
   const callsPage = isSec ? null : AcoliaSecretary.mountCalls($('[data-calls-list]'));
   // ---------- Criar chamada a qualquer hora (versão 2.3): solo ou em grupo, com link para mandar por onde quiser ----------

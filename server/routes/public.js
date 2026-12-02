@@ -113,7 +113,7 @@ router.get('/professionals', (req, res) => {
   const place = me || viewerIsPro ? U.norm(req.query.place) : '';
   if (state) rows = rows.filter((p) => p.state === state);
   if (city) rows = rows.filter((p) => p.city_norm === city);
-  if (place) rows = rows.filter((p) => U.norm(`${p.city} ${p.state} ${p.clinic_address}`).includes(place));
+  if (place) rows = rows.filter((p) => U.norm(`${p.city} ${p.state} ${p.clinic_address} ${p.extra_addresses}`).includes(place));
 
   // Gênero do profissional ("todos" = sem filtro)
   const X = require('../profileExtras');

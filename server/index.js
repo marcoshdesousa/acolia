@@ -25,6 +25,7 @@ function createApp() {
   const { attachSession } = require('./auth');
   require('./trial'); // 7 dias grátis e selo de verificado (colunas e tabela)
   require('./ratings'); // avaliações das consultas (tabela)
+  require('./booking'); // vários endereços e formas de pagamento das consultas (colunas)
   require('./profileExtras'); // gênero, planos de saúde, serviços e currículo (colunas)
   const { UPLOAD_DIR } = require('./upload');
   const app = express();
