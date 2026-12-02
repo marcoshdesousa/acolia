@@ -160,7 +160,7 @@
       }
       spPick = AcoliaSpecialties.picker(host, { portal: form.portal.value, onChange: (l) => { spChosen = l; } });
     }
-    form.portal.addEventListener('change', () => { form.profession.value = ''; fillProfessions(); mountSp(); load(); });
+    form.portal.addEventListener('change', () => { form.profession.value = ''; fillProfessions(); mountSp(); if (finderOnly) showCount(); else load(); });
     // Escolheu a profissão sem a área: a área dela fica marcada (e aparecem as especialidades dela)
     form.profession.addEventListener('change', () => {
       const k = areaOf(form.profession.value);
