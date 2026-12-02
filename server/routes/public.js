@@ -19,7 +19,7 @@ router.get('/config', (_req, res) => {
     portals_enabled: PO.enabled(), portals: PO.publicList(), councils: R.COUNCIL_BY_PROFESSION, council_examples: R.COUNCIL_EXAMPLE,
     specialties_by_portal: require('../specialties').BY_PORTAL,
     plans: Object.entries(PLANS).map(([key, label]) => ({ key, label })), specialties: require('../specialties').GROUPS, ufs: U.UFS, support: require('../accountState').SUPPORT_WHATSAPP, platform_pix: require('../platformPay').configured(), clinics_soon: process.env.CLINIC_SIGNUP !== '1',
-    health_plans: require('../profileExtras').HEALTH_PLANS, genders: Object.entries(require('../profileExtras').GENDERS).map(([key, label]) => ({ key, label })) });
+    health_plans: require('../profileExtras').allPlans(), genders: Object.entries(require('../profileExtras').GENDERS).map(([key, label]) => ({ key, label })) });
 });
 
 // Vitrine de profissionais.
@@ -122,8 +122,8 @@ router.get('/professionals', (req, res) => {
   // Particular ou plano de saúde (com o plano escolhido)
   if (req.query.pay === 'plano') {
     rows = rows.filter((p) => p.accepts_insurance);
-    const plan = String(req.query.plan || '');
-    if (plan && X.HEALTH_PLANS.includes(plan)) rows = rows.filter((p) => X.plans(p.insurance_plans).includes(plan));
+    const plan = X.canonPlan(req.query.plan || '');
+    if (plan) rows = rows.filter((p) => X.plans(p.insurance_plans).some((x) => X.keyOf(x) === X.keyOf(plan)));
   }
 
   const maxPrice = me || viewerIsPro ? Number(req.query.max_price) : 0;

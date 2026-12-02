@@ -155,7 +155,7 @@
       portals = c.portals_enabled !== false ? (c.portals || []) : [];
       allProfs = [...new Set(portals.length ? portals.flatMap((x) => x.professions) : c.professions)];
       form.portal.insertAdjacentHTML('beforeend', portals.map((x) => `<option value="${x.key}">${esc(x.area)}</option>`).join(''));
-      form.plan.insertAdjacentHTML('beforeend', (c.health_plans || []).filter((x) => x !== 'Outro plano').map((x) => `<option>${esc(x)}</option>`).join(''));
+      form.plan.insertAdjacentHTML('beforeend', (c.health_plans || []).map((x) => `<option>${esc(x)}</option>`).join(''));
       if (!portals.length) form.portal.closest('.field').classList.add('hidden');
       if (opts.portal && portals.some((x) => x.key === opts.portal)) form.portal.value = opts.portal;
       fillProfessions();

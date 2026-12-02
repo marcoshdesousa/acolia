@@ -133,11 +133,25 @@
     hpBox.classList.toggle('hidden', !form.accepts_insurance.checked);
     const n = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const q = n($('[data-hp-search]', form).value.trim());
-    $('[data-hp-chips]', form).innerHTML = (cfg.health_plans || []).filter((x) => hpSel.has(x) || !q || n(x).includes(q)).sort((a, b) => hpSel.has(b) - hpSel.has(a))
+    const raw = $('[data-hp-search]', form).value.trim();
+    const all = [...new Set([...(cfg.health_plans || []), ...hpSel])];
+    const exact = all.some((x) => n(x).replace(/[^a-z0-9]/g, '') === q.replace(/[^a-z0-9]/g, ''));
+    $('[data-hp-add]', form).hidden = !(raw.length >= 2 && !exact);
+    $('[data-hp-q]', form).textContent = `"${raw}"`;
+    $('[data-hp-chips]', form).innerHTML = all.filter((x) => hpSel.has(x) || !q || n(x).includes(q)).sort((a, b) => hpSel.has(b) - hpSel.has(a))
       .map((x) => `<button type="button" class="chip${hpSel.has(x) ? ' on' : ''}" data-hp="${esc(x)}" aria-pressed="${hpSel.has(x)}">${hpSel.has(x) ? '✓ ' : ''}${esc(x)}</button>`).join('');
   }
   form.accepts_insurance.addEventListener('change', renderPlans);
   $('[data-hp-search]', form).addEventListener('input', renderPlans);
+  // Plano que não está na lista: o profissional digita e adiciona
+  $('[data-hp-add-btn]', form).addEventListener('click', () => {
+    const v = $('[data-hp-search]', form).value.trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (v.length < 2) return;
+    hpSel.add(v);
+    $('[data-hp-search]', form).value = '';
+    renderPlans();
+    toast(`"${v}" adicionado. Toque em Salvar perfil.`);
+  });
   $('[data-hp-chips]', form).addEventListener('click', (e) => {
     const b = e.target.closest('[data-hp]');
     if (!b) return;

@@ -1795,3 +1795,6 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .sv-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line, #e3e8e6); border-radius: 12px; background: #fff; }
 .cv-list li { position: relative; padding-left: 18px; }
 .cv-list li::before { content: ''; position: absolute; left: 4px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: #2e5a4f; }
+
+.hp-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.hp-add[hidden] { display: none; }
