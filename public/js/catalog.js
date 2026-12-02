@@ -238,10 +238,8 @@
         if (near) {
           items = near.items;
           const area = (portals.find((x) => x.key === near.area) || {}).area;
-          const prof = form.profession.value;
-          $('[data-hint]', root).innerHTML = `<span class="near-note">${ICONS.heart || ''}<span>${prof
-            ? `Separamos profissionais${area ? ` de <b>${esc(area.toLowerCase())}</b>` : ''} que também podem te ajudar com o que você procura.`
-            : 'Separamos estes profissionais que podem te ajudar com o que você procura.'}</span></span>`;
+          // Sincero: não achamos exatamente o que a pessoa pediu, mas separamos quem pode ajudar
+          $('[data-hint]', root).innerHTML = `<span class="near-note">${ICONS.heart || ''}<span>Não encontramos um profissional com todas as características que você escolheu, mas separamos profissionais${area ? ` de <b>${esc(area.toLowerCase())}</b>` : ''} que podem te ajudar no que você precisa.</span></span>`;
           grid.innerHTML = items.map((p) => card(p, opts)).join('');
           return;
         }
