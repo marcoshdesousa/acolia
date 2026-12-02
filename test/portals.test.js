@@ -85,7 +85,7 @@ test('portais: página principal, páginas de cada portal, ícones e configuraç
   assert.equal(cfg.councils.Fisioterapeuta, 'CREFITO');
   assert.ok(cfg.specialties_by_portal.fisio.some((g) => g.items.includes('Pilates solo')));
   const home = await anon.get('/');
-  assert.match(home.data, /Cuidado para você por inteiro/);
+  assert.match(home.data, /Cuidando de você por inteiro/);
   const nutri = await anon.get('/nutri');
   assert.match(nutri.data, /data-portal="nutri"/);
   assert.equal(anon.jar.get('acolia_portal'), 'nutri');
