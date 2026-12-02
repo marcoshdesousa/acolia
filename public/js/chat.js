@@ -14,7 +14,7 @@
     const state = { archived: false, list: [], current: null, messages: [], hasMore: false, loadingOlder: false, typingTimer: null, support: null };
     // Suporte Acolia: conversa fixa no topo (endereços próprios em /api/support)
     const isSup = () => !!state.current?.support;
-    const SUP = { id: 'suporte', support: true, peer: { name: 'Suporte Acolia', photo: '/img/acolia-saude-simbolo.png', active: true, subtitle: 'Equipe Acolia · dúvidas, erros e sugestões' } };
+    const SUP = { id: 'suporte', support: true, peer: { name: 'Suporte Acolia', photo: '/img/acolia-icone.png', active: true, subtitle: 'Equipe Acolia · dúvidas, erros e sugestões' } };
 
     root.innerHTML = `
       <div class="chat">
@@ -120,7 +120,7 @@
       const s = state.support;
       const pinned = !state.archived && s ? `
         <li class="conv pinned ${isSup() ? 'active' : ''}" data-support tabindex="0">
-          <span class="avatar sup-avatar"><img src="/img/acolia-saude-simbolo.png" alt=""></span>
+          <span class="avatar sup-avatar"><img src="/img/acolia-icone.png" alt=""></span>
           <div class="grow">
             <div class="top"><span class="nm">${esc(s.name)} <span class="pin-ic" title="Canal oficial da Acolia" aria-label="Canal oficial da Acolia"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.8l2.3 1.7 2.8-.2 1 2.7 2.4 1.5-.7 2.7 1.2 2.6-2 1.9-.3 2.8-2.7.8-1.5 2.4-2.7-.7L12 22.2l-1.8-2.2-2.7.7L6 18.3l-2.7-.8-.3-2.8-2-1.9 1.2-2.6-.7-2.7L3.9 6l1-2.7 2.8.2z"/><path d="m8.2 12.2 2.6 2.6 5-5.2" fill="none" class="seal-ck" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="tm">${s.last_message ? fmtShort(s.last_message.created_at) : ''}</span></div>
             <div class="row" style="gap:8px;flex-wrap:nowrap"><span class="pv grow">${esc(s.last_message ? previewOf(s.last_message) : 'Dúvidas, erros ou sugestões? Fale com a gente.')}</span>${s.unread ? `<span class="unread">${s.unread}</span>` : ''}</div>
@@ -226,7 +226,7 @@
             <div class="sub" data-sub>${esc(c.peer.subtitle || '')}${c.peer.active ? '' : ' · conta inativa'}</div>
           </div>
           ${proActions}
-          <img class="brand-mark" src="/img/acolia-saude-simbolo.png" alt="Acolia" title="Acolia">
+          <img class="brand-mark" src="/img/acolia-icone.png" alt="Acolia" title="Acolia">
           <div class="thread-menu-wrap">
             <button class="icon-btn" data-thread-menu aria-label="Opções da conversa" title="Opções"><span style="font-size:1.3rem;line-height:1">⋮</span></button>
             <div class="msg-pop thread-pop hidden" data-thread-pop>
@@ -396,7 +396,7 @@
       threadWrap.innerHTML = `
         <div class="thread-head">
           <button class="icon-btn back-btn" aria-label="Voltar" data-close>${ICONS.back}</button>
-          <span class="avatar sm sup-avatar"><img src="/img/acolia-saude-simbolo.png" alt=""></span>
+          <span class="avatar sm sup-avatar"><img src="/img/acolia-icone.png" alt=""></span>
           <div class="grow" style="min-width:0">
             <div class="nm">${esc(c.peer.name)}</div>
             <div class="sub">${esc(c.peer.subtitle)}</div>

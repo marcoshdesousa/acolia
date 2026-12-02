@@ -464,7 +464,7 @@
     return data;
   }
 
-  const OFFICIAL_SYMBOL = '/img/acolia-saude-simbolo.png'; // logo oficial da Acolia Brasil
+  const OFFICIAL_SYMBOL = '/img/acolia-icone.png'; // logo oficial da Acolia Brasil
   const ICONS = {
     // Símbolo do portal atual (Psi, Nutri ou Fisio); fora de um portal, o símbolo oficial da Acolia Brasil
     get logo() { return `<img class="brand-mark" src="${OFFICIAL_SYMBOL}" alt="" width="34" height="34" style="object-fit:contain">`; },

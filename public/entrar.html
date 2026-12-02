@@ -14,7 +14,7 @@
 </head>
 <body>
   <header class="topbar"><div class="container">
-    <a class="brand" href="/"><span data-logo><img class="brand-mark" src="/img/acolia-saude-simbolo.png" alt="" width="34" height="34" style="object-fit:contain"></span><img class="brand-word" src="/img/logo-nome.png" alt="Acolia"></a>
+    <a class="brand" href="/"><span data-logo><img class="brand-mark" src="/img/acolia-icone.png" alt="" width="34" height="34" style="object-fit:contain"></span><img class="brand-word" src="/img/logo-nome.png" alt="Acolia"></a>
   </div></header>
   <main class="narrow" style="padding-top:32px;padding-bottom:48px">
     <!-- Portais (versão 2.0): o login é da Acolia toda (logo oficial); depois a pessoa escolhe o portal -->
@@ -64,7 +64,7 @@
   <script>
   (function () {
     const { $, $$, api, ICONS, handleForm, maskCpf, modal, esc, copyText, toast } = Acolia;
-    $('[data-logo]').innerHTML = '<img class="brand-mark" src="/img/acolia-saude-simbolo.png" alt="" width="34" height="34" style="object-fit:contain">';
+    $('[data-logo]').innerHTML = '<img class="brand-mark" src="/img/acolia-icone.png" alt="" width="34" height="34" style="object-fit:contain">';
     const show = (t) => {
       $$('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
       $$('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== t));

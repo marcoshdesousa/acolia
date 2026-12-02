@@ -141,7 +141,7 @@ function createApp() {
   app.use((req, res, next) => {
     // Ícones: sempre confere de novo (ao ligar/desligar os portais o ícone muda no mesmo endereço)
     if (NEW_ICONS.has(req.path)) res.setHeader('Cache-Control', 'no-cache');
-    if (NEW_ICONS.has(req.path) && PO.enabled()) req.url = req.url.replace('/img/', '/img/v2/');
+    if (NEW_ICONS.has(req.path)) req.url = req.url.replace('/img/', '/img/v3/'); // ícone oficial (quadrado verde com o símbolo)
     next();
   });
   // Manifesto do app: com os portais ligados, o app instalado usa a logo oficial nova (endereço próprio
@@ -149,7 +149,7 @@ function createApp() {
   const manifest = JSON.parse(fsx.readFileSync(path.join(pub, 'manifest.webmanifest'), 'utf8'));
   app.get('/manifest.webmanifest', (_req, res, next) => {
     if (!PO.enabled()) return next();
-    const v2 = (x) => ({ ...x, src: x.src.replace('/img/', '/img/v2/') });
+    const v2 = (x) => ({ ...x, src: x.src.replace('/img/', '/img/v3/') }); // ícone oficial novo (quadrado verde)
     res.setHeader('Cache-Control', 'no-cache');
     res.type('application/manifest+json').send(JSON.stringify({
       ...manifest, name: 'Acolia — Saúde ao seu alcance',

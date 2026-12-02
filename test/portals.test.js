@@ -89,9 +89,9 @@ test('portais: página principal, páginas de cada portal, ícones e configuraç
   const nutri = await anon.get('/nutri');
   assert.match(nutri.data, /data-portal="nutri"/);
   assert.equal(anon.jar.get('acolia_portal'), 'nutri');
-  // Ícone do app: a logo oficial nova (pasta v2) com os portais ligados
+  // Ícone do app: o ícone oficial (quadrado verde com o símbolo, pasta v3)
   const icon = await fetch(base + '/img/favicon.png').then((r) => r.arrayBuffer());
-  assert.deepEqual(Buffer.from(icon), fs.readFileSync(path.join(__dirname, '..', 'public', 'img', 'v2', 'favicon.png')));
+  assert.deepEqual(Buffer.from(icon), fs.readFileSync(path.join(__dirname, '..', 'public', 'img', 'v3', 'favicon.png')));
 });
 
 test('portais: profissional de cada portal, CPF e e-mail por portal, 7 dias grátis em cada um, vitrine separada', async () => {
