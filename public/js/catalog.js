@@ -232,13 +232,48 @@
       }
       hint(data);
       if (!items.length) {
-        const other = logged && form.state.value !== 'todos'
-          ? '<p><button class="btn secondary sm" type="button" data-all>Ver profissionais de todos os estados</button></p>' : '';
-        grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${ICONS.therapist}<p>Nenhum profissional encontrado com esses filtros.</p>${other}</div>`;
-        $('[data-all]', grid)?.addEventListener('click', () => { form.state.value = 'todos'; form.city.value = ''; load(); });
+        // Versão 2.4: nunca "não encontramos". Afrouxa a busca aos poucos, sempre dentro da mesma área
+        // (especialidades → dia → profissão → localização e valor) e mostra quem pode ajudar.
+        const near = await nearby(params);
+        if (near) {
+          items = near.items;
+          const area = (portals.find((x) => x.key === near.area) || {}).area;
+          const prof = form.profession.value;
+          $('[data-hint]', root).innerHTML = `<span class="near-note">${ICONS.heart || ''}<span>${prof
+            ? `Separamos profissionais${area ? ` de <b>${esc(area.toLowerCase())}</b>` : ''} que também podem te ajudar com o que você procura.`
+            : 'Separamos estes profissionais que podem te ajudar com o que você procura.'}</span></span>`;
+          grid.innerHTML = items.map((p) => card(p, opts)).join('');
+          return;
+        }
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${ICONS.therapist}<p>Novos profissionais estão chegando à Acolia. Tente outra área ou volte em breve.</p></div>`;
         return;
       }
       grid.innerHTML = items.map((p) => card(p, opts)).join('');
+    }
+    // Busca parecida: tira um filtro de cada vez (a área fica: é ela que garante que a sugestão faz sentido)
+    async function nearby(base) {
+      const area = form.portal.value || areaOf(form.profession.value);
+      const p = new URLSearchParams(base);
+      p.delete('auto');
+      if (area) p.set('portal', area);
+      const steps = [
+        (q) => q.delete('specialties'),
+        (q) => q.delete('disp'),
+        (q) => { q.delete('city'); q.delete('place'); q.set('state', 'todos'); }, // todos atendem online
+        (q) => { q.delete('max_price'); q.delete('favorites'); },
+        (q) => q.delete('profession'), // por último: outro profissional da mesma área
+      ];
+      for (const step of steps) {
+        const before = p.toString();
+        step(p);
+        if (p.toString() === before) continue;
+        try {
+          const d = await api(`/api/professionals?${p}`);
+          const list = d.items.filter((x) => x.id !== opts.excludeId);
+          if (list.length) return { items: list, area };
+        } catch { return null; }
+      }
+      return null;
     }
 
     function needAccount() {

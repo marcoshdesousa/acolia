@@ -1778,3 +1778,6 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .more-filters { margin: 4px 0 2px; }
 .more-filters summary { cursor: pointer; font-weight: 700; color: var(--primary); padding: 6px 0; }
 .more-filters[open] summary { margin-bottom: 8px; }
+
+.near-note { display: flex; gap: 10px; align-items: flex-start; background: #e5ebe8; color: #2e403c; border-radius: 14px; padding: 12px 14px; font-size: .92rem; }
+.near-note svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
