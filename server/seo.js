@@ -330,7 +330,7 @@ function qaIndexPage(origin, { q = '', portal = '', page = 1 } = {}) {
       <li>As respostas são informativas e <b>não substituem uma consulta</b>.</li>
       <li>Em crise ou risco de vida, ligue para o <b>CVV 188</b> (24h, grátis) ou o <b>SAMU 192</b>.</li></ul></section>`;
   return layout({ origin, path: '/perguntas', title: `Perguntas e respostas sobre saúde${q ? `: ${q}` : ''} — profissionais respondem | Acolia`,
-    desc: 'Dúvidas sobre saúde mental, alimentação e movimento respondidas por psicólogos, nutricionistas, fisioterapeutas e outros profissionais. Pergunte de forma anônima.',
+    desc: 'Dúvidas de saúde respondidas por psicólogos, nutricionistas, fisioterapeutas, médicos, dentistas e outros profissionais. Pergunte de forma anônima.',
     h1: 'Perguntas e respostas', lead: 'Dúvidas de pacientes respondidas por profissionais de saúde. Pesquise, leia as respostas ou faça a sua pergunta: ela é anônima.',
     body, noindex: filtered || page > 1 || !r.total, crumbs: [{ name: 'Acolia', path: '/' }, { name: 'Perguntas', path: '/perguntas' }] });
 }
