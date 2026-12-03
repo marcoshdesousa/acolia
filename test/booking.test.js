@@ -738,3 +738,36 @@ test('perguntas com inteligência (3.9): Gemini decide publicar, crise, emergên
   AI._setClassifier(null);
   await put({ on: false, remove_key: true });
 });
+
+test('LGPD (3.10): páginas legais, baixar meus dados (sem senha) e aceite dos termos no cadastro', async () => {
+  for (const u of ['/termos', '/privacidade', '/reembolso']) {
+    const r = await fetch(base + u);
+    assert.equal(r.status, 200, u);
+    const html = await r.text();
+    assert.match(html, /CVV 188/);
+    assert.doesNotMatch(html, /CNPJ \d|CPF \d{3}\./, 'sem dados pessoais do dono');
+  }
+  assert.match(await (await fetch(base + '/reembolso')).text(), /7 dias/);
+  // Cadastro do paciente com a caixinha marcada: guarda o aceite
+  const { db } = require('../server/db');
+  const cpf = nextCpf();
+  const pc = client();
+  let r = await pc.post('/api/auth/patient/register', { name: 'Lia Lei Dados', cpf, state: 'SP', city: 'Campinas', birth_date: '1991-04-04', password: 'senha123', terms: 'on' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const row = db.prepare('SELECT * FROM patients WHERE cpf = ?').get(cpf);
+  assert.ok(row.legal_accepted_at && /termos-privacidade/.test(row.legal_version));
+  // Baixar meus dados: arquivo com o cadastro, sem senha
+  const res = await fetch(base + '/api/meus-dados', { headers: { Cookie: pc.cookie } });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-disposition') || '', /attachment; filename="acolia-meus-dados-/);
+  const data = await res.json();
+  assert.equal(data.tipo, 'paciente');
+  assert.equal(data.cadastro.name, 'Lia Lei Dados');
+  assert.equal('password_hash' in data.cadastro, false);
+  assert.ok(Array.isArray(data.consultas) && Array.isArray(data.conversas));
+  // Profissional também baixa; sem conta, não
+  const pr = await fetch(base + '/api/meus-dados', { headers: { Cookie: C.cl.cookie } }).then((x) => x.json());
+  assert.equal(pr.tipo, 'profissional');
+  assert.equal(JSON.stringify(pr).includes('password_hash'), false);
+  assert.equal((await fetch(base + '/api/meus-dados')).status, 401);
+});

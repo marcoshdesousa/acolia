@@ -72,6 +72,7 @@ router.post('/patient/register', async (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, cpf, verified, birth, state, city, U.norm(city), U.hashPassword(req.body.password), status, handle, phone);
   db.prepare('UPDATE patients SET gender = ? WHERE id = ?').run(require('../profileExtras').gender(req.body.gender), Number(info.lastInsertRowid));
   if (PO.enabled() && PO.valid(req.body.portal)) db.prepare('UPDATE patients SET last_portal = ? WHERE id = ?').run(req.body.portal, Number(info.lastInsertRowid));
+  require('../myData').recordAcceptance('patient', Number(info.lastInsertRowid), req.body); // Termos e Privacidade (versão 3.10)
   A.createSession(res, 'patient', Number(info.lastInsertRowid));
   // Veio pelo link de um profissional: ele recebe o aviso e pode mandar mensagem
   try {
@@ -210,6 +211,7 @@ router.post('/professional/register', async (req, res) => {
       db.prepare('UPDATE professionals SET plan = ?, birth_date = ?, trial = 1, review_pending = 1, must_change_password = 1 WHERE id = ?').run(plan, birth, t.id);
       TR.markUsed(d.cpf, d.portal);
       T.record('professional', t.id, signedName, req, d.portal);
+      require('../myData').recordAcceptance('professional', t.id, req.body);
       return res.status(201).json({ ok: true, code: t.code, trial: { days: TR.TRIAL_DAYS, until }, password, support: require('../accountState').SUPPORT_WHATSAPP });
     }
     require('../trial').markUsed(d.cpf, d.portal); // já usou (ou bloqueado): paga; e o CPF fica marcado
@@ -217,6 +219,7 @@ router.post('/professional/register', async (req, res) => {
       NO_PASSWORD, blocked ? 'bloqueado' : 'pendente');
     db.prepare('UPDATE professionals SET plan = ?, birth_date = ? WHERE id = ?').run(plan, birth, id);
     T.record('professional', id, signedName, req, d.portal);
+    require('../myData').recordAcceptance('professional', id, req.body);
     // Pagamento pelo Pix (SyncPay): pago → conta liberada na hora. Sem a SyncPay configurada: finaliza no WhatsApp.
     let pay = null;
     const PP = require('../platformPay');
@@ -333,6 +336,7 @@ router.post('/clinic/register', async (req, res) => {
         hasDoctors, JSON.stringify(doctors), require('../slug').uniqueSlug(db, name, 0, { clinic: true }), plan);
     db.prepare('UPDATE clinics SET responsible_cpf = ?, portal = ?, areas = ?, pro_types = ? WHERE code = ?').run(ownerCpf, portal, areas.join(','), JSON.stringify(proTypes), code);
     const created = db.prepare('SELECT * FROM clinics WHERE code = ?').get(code);
+    require('../myData').recordAcceptance('clinic', created.id, b);
     // Pagamento pelo Pix (SyncPay): pago → clínica liberada na hora. Sem a SyncPay: finaliza no WhatsApp.
     let pay = null;
     const PP = require('../platformPay');

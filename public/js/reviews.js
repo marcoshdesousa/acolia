@@ -6,7 +6,7 @@
   const STAR = () => A().STAR;
   const num = (n) => Number(n || 0).toLocaleString('pt-BR');
   const avgTxt = (v) => Number(v).toFixed(1).replace('.', ',');
-  const starsRow = (n, size = 16) => `<span class="rv-stars" aria-label="${n} de 5 estrelas">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= Math.round(n) ? 'on' : ''}" style="width:${size}px;height:${size}px">${STAR()}</span>`).join('')}</span>`;
+  const starsRow = (n, size = 16) => `<span class="rv-stars" role="img" aria-label="${n} de 5 estrelas">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= Math.round(n) ? 'on' : ''}" style="width:${size}px;height:${size}px">${STAR()}</span>`).join('')}</span>`;
 
   // ---------- Um comentário ----------
   function itemHtml(r, { pro = false } = {}) {

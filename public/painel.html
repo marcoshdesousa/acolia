@@ -270,7 +270,8 @@
           <button class="btn" type="submit">Alterar senha</button>
         </form>
         <div class="card stack" style="margin-top:16px">
-          <div class="row"><button class="btn secondary" data-install-btn>Instalar o app</button><button class="btn secondary" data-enable-push>Ativar notificações</button></div>
+          <div class="row" style="flex-wrap:wrap"><button class="btn secondary" data-install-btn>Instalar o app</button><button class="btn secondary" data-enable-push>Ativar notificações</button><a class="btn secondary" href="/api/meus-dados" download data-my-data data-pro-only>Baixar meus dados</a></div>
+          <p class="small muted" style="margin:0">"Baixar meus dados" gera um arquivo com os dados da sua conta (LGPD). Saiba mais na <a href="/privacidade">Política de Privacidade</a>.</p>
         </div>
         <button class="btn secondary block" style="margin-top:16px" data-logout>Sair</button>
         <div class="card stack" style="margin-top:24px;border-color:var(--danger)">

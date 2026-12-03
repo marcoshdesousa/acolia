@@ -52,6 +52,7 @@
           <div class="grid-uf"><select name="state" aria-label="Estado" required></select><input name="city" placeholder="Município" aria-label="Município" required></div></div>
         <div class="field"><label for="address">Endereço completo</label><input id="address" name="address" required maxlength="250" placeholder="Rua, número, bairro"></div>
         <p class="small muted" style="margin:0 0 14px">O link do mapa, os médicos, as redes sociais e o "Sobre a clínica" você completa depois, no painel da clínica.</p>
+        <label class="check small legal-check" style="font-weight:400;margin:4px 0 14px"><input type="checkbox" name="legal_accept" value="1"> <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
         <button class="btn block" type="submit">Próximo</button>
         <p class="center small" style="margin:16px 0 0">Já tem cadastro? <a href="/entrar#clinica">Entrar</a></p>
       </form>
@@ -102,6 +103,7 @@
       <div data-pending-box></div>
       <a class="btn secondary" href="/">Ir para a página inicial</a>
     </div>
+    <p class="center small muted legal-mini"><a href="/termos">Termos de Uso</a> · <a href="/privacidade">Privacidade</a> · <a href="/reembolso">Reembolso</a></p>
   </main>
   <script src="/js/common.js"></script>
   <script>
@@ -226,6 +228,7 @@
       if (!v('state') || v('city').length < 2) throw new Error('Informe o estado e o município.');
       if (v('address').length < 5) throw new Error('Informe o endereço completo.');
       if (!areas.length) throw new Error('Marque pelo menos uma área que a clínica atende.');
+      if (!form.legal_accept.checked) throw new Error('Leia e aceite os Termos de Uso e a Política de Privacidade.');
       if (!types.length) throw new Error('Marque pelo menos um tipo de profissional da clínica.');
       show(2);
     });
@@ -243,6 +246,7 @@
         fd.append('doc', kind === 'cnpj' ? form.doc.value : form.owner_cpf.value);
         fd.append('owner_cpf', form.owner_cpf.value);
         fd.append('plan', plan.value);
+        fd.append('legal_accept', form.legal_accept.checked ? '1' : '');
         fd.append('areas', JSON.stringify(areas));
         fd.append('pro_types', JSON.stringify(types));
         fd.append('photo', logoFile, 'logo.jpg');

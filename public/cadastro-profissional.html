@@ -57,6 +57,7 @@
         <div class="field"><label>Estado e município (o estado precisa ser o mesmo do seu conselho regional, se tiver)</label>
           <div class="grid-uf"><select name="state" aria-label="Estado" required></select><input name="city" placeholder="Município" aria-label="Município" required></div></div>
         <p class="small notice info" style="margin:0 0 14px">Você não precisa criar senha agora: assim que o seu cadastro for confirmado, aparece na tela a sua <b>senha de acesso único</b>. No primeiro acesso você cria a sua própria senha. Para entrar, use o seu <b>código, CPF ou e-mail</b>.</p>
+        <label class="check small legal-check" style="font-weight:400;margin:4px 0 14px"><input type="checkbox" name="legal_accept" value="1" data-legal> <span>Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
         <button class="btn block" type="submit">Próximo</button>
         <div class="help-wa-row know-row"><button type="button" class="know-btn" data-guide-open><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></svg> Tudo o que você, profissional, terá</button></div>
       <div class="help-wa-row"><a class="help-wa" data-help="dados" href="#" target="_blank" rel="noopener"><span class="help-wa-ic" aria-hidden="true"></span><span>Alguma dúvida? <b>Fale no WhatsApp</b></span></a></div>
@@ -145,6 +146,7 @@
       <div class="grow"><b>Baixe o app da Acolia</b><div class="small muted">Grátis, pelo próprio site. Receba as mensagens como notificação.</div></div>
       <button class="btn secondary sm" type="button" data-install>Como baixar</button>
     </div>
+    <p class="center small muted legal-mini"><a href="/termos">Termos de Uso</a> · <a href="/privacidade">Privacidade</a> · <a href="/reembolso">Reembolso</a></p>
   </main>
   <script src="/js/common.js"></script>
   <script src="/js/specialties.js"></script>
@@ -211,6 +213,12 @@
       if (k) usePortal(k);
       syncCard();
       $('[data-reg-hint]').textContent = HINTS[form.profession.value] || 'Número do seu registro na entidade de classe.';
+      // Versão 3.10: regras do conselho para atender online
+      const ONLINE_RULE = { 'Psicólogo(a)': 'Para atender online, o Conselho Federal de Psicologia exige o seu cadastro no e-Psi (e-psi.cfp.org.br).', 'Neuropsicólogo(a)': 'Para atender online, o Conselho Federal de Psicologia exige o seu cadastro no e-Psi (e-psi.cfp.org.br).' };
+      const online = ONLINE_RULE[form.profession.value] || (areaOf(form.profession.value) === 'med' ? 'O atendimento online segue a Resolução CFM 2.314/2022 (telemedicina).' : '');
+      let on = $('[data-online-rule]');
+      if (!on) { $('[data-reg-hint]').insertAdjacentHTML('afterend', '<div class="hint" data-online-rule style="color:#7a5a18"></div>'); on = $('[data-online-rule]'); }
+      on.textContent = online;
       form.registry.placeholder = council() ? `Ex.: ${EX[council()] || ''}` : 'Número do registro';
     });
     // Dados → Próximo → Confira seus dados (Sim / Não, corrigir) → Plano → Avançar → Termo (assinar) → cria a conta → código
@@ -255,6 +263,7 @@
       if (needsCard() && !form.document.files.length) throw new Error('Envie a foto da sua carteirinha profissional.');
       if (!sp || !sp.value().length) throw new Error('Escolha pelo menos uma especialidade (em "Suas especialidades").');
       if (!form.birth_date.value) { form.birth_date.focus(); throw new Error('Informe sua data de nascimento.'); }
+      if (!form.legal_accept.checked) { form.legal_accept.focus(); throw new Error('Leia e aceite os Termos de Uso e a Política de Privacidade.'); }
       const age = (Date.now() - Date.parse(form.birth_date.value)) / (365.25 * 864e5);
       if (!(age >= 18 && age < 110)) { form.birth_date.focus(); throw new Error('Confira a sua data de nascimento.'); }
       // Confira seus dados

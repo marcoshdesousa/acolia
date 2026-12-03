@@ -1310,6 +1310,26 @@
     delete document.documentElement.dataset.portal;
   })();
 
+  // ---------- Versão 3.10: aviso de cookies (discreto, uma vez por aparelho) ----------
+  // A Acolia só usa cookies essenciais (entrar na conta e lembrar escolhas): o aviso só informa, com o link da política.
+  (function cookieNotice() {
+    const KEY = 'acolia.cookies.ok';
+    try { if (localStorage.getItem(KEY)) return; } catch { return; }
+    if (/^\/(atendimento|offline|atualizando)/.test(location.pathname) || window.self !== window.top) return;
+    const show = () => {
+      if (document.querySelector('.cookie-note')) return;
+      const el = document.createElement('div');
+      el.className = 'cookie-note';
+      el.setAttribute('role', 'region');
+      el.setAttribute('aria-label', 'Aviso de cookies');
+      el.innerHTML = '<span>Usamos só cookies essenciais para o site funcionar. <a href="/privacidade#s7">Saiba mais</a></span><button type="button" class="btn sm" data-cookie-ok>Entendi</button>';
+      if (document.querySelector('.bottom-nav')) el.classList.add('above-nav');
+      document.body.appendChild(el);
+      el.querySelector('[data-cookie-ok]').addEventListener('click', () => { try { localStorage.setItem(KEY, '1'); } catch { /* nada */ } el.remove(); });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(show, 900)); else setTimeout(show, 900);
+  })();
+
   window.Acolia = {
     $, $$, esc, api, ICONS, avatar, initials, money, fmtTime, fmtDay, fmtShort, fmtDate, parseDate, toast, modal,
     supportLink, pendingProBox, cpfExistsDialog, confirmDialog, copyText, ufOptions, bindUfCity, citiesOf, UFS, maskCpf, maskPhone, fmtPhone, isValidCpf, formData, shrinkImage, cropPhoto, timeAgo, fitChat,

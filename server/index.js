@@ -115,6 +115,7 @@ function createApp() {
   app.use(require('./calendarFeed').publicRouter); // Google Agenda: link de assinatura (versão 2.8)
   app.use('/api/calendar-feed', require('./calendarFeed').router);
   app.use('/api/qa', require('./qa').router); // perguntas e respostas (versão 3.0)
+  app.use('/api/meus-dados', require('./myData').router); // baixar meus dados (LGPD, versão 3.10)
   app.use('/api/secretaria', require('./routes/secretary').router); // convite e troca de profissional (versão 3.1)
   app.use('/api/clinica', require('./routes/clinicInvite').router); // convite da clínica para o profissional (versão 3.2)
   app.get('/clinica/convite/:token', (_req, res) => res.sendFile(path.join(pub, 'clinica-convite.html')));

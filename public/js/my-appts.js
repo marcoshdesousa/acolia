@@ -5,7 +5,7 @@
   const esc = (s) => A().esc(s);
   const ic = (n, size = 16) => (A().ICONS[n] || '').replace('<svg', `<svg style="width:${size}px;height:${size}px"`);
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  const stars = (n) => `<span class="mh-stars" aria-label="${n} de 5 estrelas">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}">${A().STAR}</i>`).join('')}</span>`;
+  const stars = (n) => `<span class="mh-stars" role="img" aria-label="${n} de 5 estrelas">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}">${A().STAR}</i>`).join('')}</span>`;
 
   async function mount(root, { tab = 'proximas' } = {}) {
     const t = tab === 'historico' ? 'historico' : 'proximas';

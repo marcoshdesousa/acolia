@@ -4,7 +4,7 @@
   --surface: #ffffff;
   --surface-2: #f1f0eb;
   --text: #26322f;
-  --muted: #626d69;
+  --muted: #56625e;
   --line: #e3e2dc;
   --primary: #3f5550;
   --primary-strong: #2e403c;
@@ -16,7 +16,7 @@
   --danger-soft: #fbe3e1;
   --warn: #8a5a00;
   --warn-soft: #fff1cf;
-  --ok: #1e7a3c;
+  --ok: #186a32;
   --ok-soft: #dcf3e3;
   --bubble-me: #e0e8e4;
   --bubble-them: #ffffff;
@@ -1857,7 +1857,7 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 @media (max-width: 520px) { .st-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .st-tile { border: 1px solid var(--line, #e3e8e6); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; background: #fff; }
 .st-tile b { font-size: 1.5rem; color: #22332f; }
-.st-diff { font-size: .78rem; font-weight: 700; color: #6b7c77; }
+.st-diff { font-size: .78rem; font-weight: 700; color: #56625e; }
 .st-diff.up { color: #2f7d55; }
 .st-diff.down { color: #b4533c; }
 .st-chart { display: flex; align-items: flex-end; gap: 2px; height: 90px; padding: 6px 0; border-bottom: 1px solid var(--line, #e3e8e6); }
@@ -1869,7 +1869,7 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .pc-slots { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0 2px; }
 .pc-slots > .small { margin-right: 2px; }
 .pc-slot { font-size: .78rem; font-weight: 700; padding: 3px 7px; border-radius: 8px; background: #e7efeb; color: #2e5a4f; }
-.pc-slot.more { background: #f1f4f2; color: #6b7c77; }
+.pc-slot.more { background: #f1f4f2; color: #56625e; }
 
 /* Versão 2.8: prontuário */
 .rec-page { position: fixed; inset: 0; z-index: 60; background: #f6f8f7; overflow: auto; }
@@ -1898,7 +1898,7 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 
 /* Versão 2.9: páginas para o Google */
 .seo-main { padding-top: 18px; padding-bottom: 40px; max-width: 920px; display: grid; gap: 18px; }
-.seo-crumbs { font-size: .85rem; color: #6b7c77; display: flex; flex-wrap: wrap; gap: 6px; }
+.seo-crumbs { font-size: .85rem; color: #56625e; display: flex; flex-wrap: wrap; gap: 6px; }
 .seo-crumbs a { color: #2e5a4f; }
 .seo-h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); margin: 0; line-height: 1.2; color: #22332f; }
 .seo-lead { margin: 0; font-size: 1.05rem; color: #3d4f4a; }
@@ -1920,7 +1920,7 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .seo-links h2, .seo-faq h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .seo-links div { display: flex; flex-wrap: wrap; gap: 6px; }
 .seo-links a { font-size: .88rem; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line, #dfe6e3); background: #fff; color: #2e403c; text-decoration: none; }
-.seo-links small { color: #6b7c77; }
+.seo-links small { color: #56625e; }
 .seo-cta { background: linear-gradient(135deg, #eef4f1, #fff); }
 .seo-cta h2 { margin: 0 0 6px; font-size: 1.2rem; }
 .seo-foot { padding-bottom: 30px; }
@@ -1992,7 +1992,7 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .sec-perm { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line, #e3e8e6); border-radius: 12px; background: #fff; cursor: pointer; }
 .sec-perm input { margin-top: 3px; }
 .sec-perm span { display: grid; }
-.sec-perm small { color: #6b7c77; }
+.sec-perm small { color: #56625e; }
 .sec-invites { display: grid; gap: 6px; background: #faf7ef; border-radius: 12px; padding: 10px 12px; }
 .sec-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
 .sec-log li { display: grid; border-bottom: 1px solid var(--line, #eef1ef); padding-bottom: 6px; }
@@ -2012,7 +2012,7 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .ca-day h3 { margin: 8px 0 2px; font-size: .98rem; text-transform: capitalize; }
 .ca-item { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line, #e3e8e6); border-radius: 12px; background: #fff; }
 .ca-time { display: grid; min-width: 52px; font-size: 1.05rem; color: #2e5a4f; }
-.ca-time small { font-weight: 600; color: #6b7c77; font-size: .75rem; }
+.ca-time small { font-weight: 600; color: #56625e; font-size: .75rem; }
 .pv-clinics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pv-clinic { display: inline-flex; gap: 6px; align-items: center; font-size: .82rem; font-weight: 700; padding: 4px 10px 4px 4px; border-radius: 99px; background: #eef4f1; color: #2e5a4f; text-decoration: none; }
 .pv-clinic img, .pv-clinic i { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #dfe9e4; display: inline-grid; place-items: center; font-style: normal; font-size: .7rem; }
@@ -2121,3 +2121,24 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .mh-stars i { display: inline-flex; width: 15px; height: 15px; color: #d9d4c7; }
 .mh-stars i.on { color: #e0a526; }
 .mh-stars svg { width: 15px; height: 15px; }
+
+/* ===================== Versão 3.10 — páginas legais, cookies e acessibilidade ===================== */
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 2000; background: var(--primary, #2f4a41); color: #fff; padding: 10px 14px; border-radius: 10px; font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: 8px; }
+:focus-visible { outline: 3px solid #2f6f5b; outline-offset: 2px; }
+.btn:focus-visible, .chip-btn:focus-visible, .icon-btn:focus-visible { outline: 3px solid #2f6f5b; outline-offset: 2px; }
+.legal-page h2 { font-size: 1.1rem; margin: 0; }
+.legal-page p { line-height: 1.6; }
+.legal-sec { margin-top: 14px; scroll-margin-top: 80px; }
+.legal-toc { margin: 12px 0 4px; }
+.legal-toc ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.legal-links a, .legal-mini a, .footer-legal a { color: inherit; }
+.legal-mini { margin-top: 18px; }
+.footer-legal { margin: 6px 0 0; color: var(--muted); }
+.legal-check a { font-weight: 700; }
+.cookie-note { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 1500; max-width: 520px; margin: 0 auto;
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface, #fff); color: var(--text); border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0,0,0,.12); font-size: .86rem; line-height: 1.4; }
+.cookie-note span { flex: 1; }
+.cookie-note a { font-weight: 700; color: inherit; }
+.cookie-note.above-nav { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
