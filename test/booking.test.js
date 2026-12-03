@@ -653,3 +653,34 @@ test('lembrete pelo WhatsApp (3.7): link com a mensagem pronta para o profission
   const pv = require('../server/agenda').view(db.prepare('SELECT * FROM appointments WHERE id = ?').get(a.id), 'patient');
   assert.equal(pv.wa_reminder, null);
 });
+
+test('histórico de consultas do paciente (3.8): só as que já passaram ou terminaram, com avaliar e a nota', async () => {
+  const { db } = require('../server/db');
+  const cid = C.me.id || C.id;
+  const a = db.prepare('SELECT * FROM appointments WHERE professional_id = ? ORDER BY id LIMIT 1').get(cid);
+  assert.ok(a, 'precisa de uma consulta');
+  const pt = client();
+  const p = db.prepare('SELECT * FROM patients WHERE id = ?').get(a.patient_id);
+  // entra como o paciente desta consulta (sessão direta, sem depender da senha do teste)
+  const A = require('../server/auth');
+  const fakeRes = { cookies: [], cookie(n, v) { this.cookies.push(`${n}=${v}`); }, setHeader(k, v) { if (/set-cookie/i.test(k)) this.cookies.push(...[].concat(v).map((x) => x.split(';')[0])); }, getHeader() { return undefined; }, append(k, v) { this.setHeader(k, v); } };
+  A.createSession(fakeRes, 'patient', p.id);
+  const cookie = fakeRes.cookies[0];
+  const get = (u) => fetch(base + u, { headers: { Cookie: cookie } }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  const post = (u, b) => fetch(base + u, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  // Uma consulta que já aconteceu
+  db.prepare("UPDATE appointments SET status = 'concluida', start_at = ?, end_at = ? WHERE id = ?").run(G.iso(clock - 3 * 864e5), G.iso(clock - 3 * 864e5 + 50 * 60e3), a.id);
+  let r = await get('/api/agenda/appointments?scope=history');
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const it = r.data.items.find((x) => x.id === a.id);
+  assert.ok(it, 'a consulta passada aparece no histórico');
+  assert.equal(it.can_rate, true);
+  assert.equal(it.my_rating, null);
+  assert.ok(r.data.items.every((x) => x.status !== 'confirmada' || Date.parse(x.end_at) <= clock), 'sem consulta futura no histórico');
+  assert.equal((await post(`/api/agenda/appointments/${a.id}/rate`, { stars: 5, comment: 'Ótima' })).status, 200);
+  r = await get('/api/agenda/appointments?scope=history');
+  const it2 = r.data.items.find((x) => x.id === a.id);
+  assert.equal(it2.my_rating, 5);
+  assert.equal(it2.can_rate, false);
+  void pt;
+});

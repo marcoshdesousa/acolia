@@ -570,6 +570,36 @@
 
   // ---------- Avaliação da consulta (paciente): de 1 a 5 estrelas e um comentário opcional (versão 2.7) ----------
   // Aparece ao abrir o app depois de uma consulta concluída. "Agora não" pergunta de novo no dia seguinte.
+  // Versão 3.8: avaliar uma consulta escolhida (Histórico de consultas). Devolve true se avaliou.
+  async function rateOne(a) {
+    let labels = { 1: 'Muito ruim', 2: 'Ruim', 3: 'Regular', 4: 'Boa', 5: 'Excelente' };
+    try { labels = (await api('/api/agenda/to-rate')).labels || labels; } catch { /* usa os nomes padrão */ }
+    let stars = 0;
+    const STAR = window.Acolia.STAR;
+    const v = await modal({
+      title: 'Como foi a sua consulta?',
+      html: `<div class="row" style="gap:12px;margin-bottom:6px">${avatar(a.professional.name, a.professional.photo, 'md')}<div><b>${esc(a.professional.name)}</b><div class="muted small">${esc(a.when)}</div></div></div>
+        <div class="rate-stars" role="radiogroup" aria-label="Nota de 1 a 5">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" role="radio" aria-checked="false" aria-label="${n} estrela${n > 1 ? 's' : ''}: ${esc(labels[n])}">${STAR}</button>`).join('')}</div>
+        <div class="rate-label" data-rate-label>Toque nas estrelas</div>
+        <label class="small" for="rate-comment1" style="display:block;margin-top:12px;font-weight:700">Conte como foi <span class="muted" style="font-weight:600">(opcional)</span></label>
+        <textarea id="rate-comment1" data-rate-comment rows="3" maxlength="800" style="width:100%"></textarea>
+        <label class="check small" style="margin-top:8px"><input type="checkbox" data-rate-name> Mostrar meu primeiro nome (sem marcar, aparece "Paciente da Acolia")</label>`,
+      onOpen: (dlg) => $$('[data-star]', dlg).forEach((b) => b.addEventListener('click', () => {
+        stars = Number(b.dataset.star);
+        $$('[data-star]', dlg).forEach((x) => { const on = Number(x.dataset.star) <= stars; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(Number(x.dataset.star) === stars)); });
+        $('[data-rate-label]', dlg).textContent = labels[stars];
+      })),
+      actions: [{ label: 'Agora não', class: 'secondary' }, { label: 'Enviar avaliação', handler: async (dlg) => {
+        if (!stars) { toast('Toque nas estrelas para dar a sua nota.', 'error'); return false; }
+        try {
+          await api(`/api/agenda/appointments/${a.id}/rate`, { method: 'POST', body: { stars, comment: dlg.querySelector('[data-rate-comment]').value, show_name: dlg.querySelector('[data-rate-name]').checked } });
+          toast('Obrigado pela avaliação!'); return 'ok';
+        } catch (e) { toast(e.message, 'error'); return false; }
+      } }],
+    });
+    return v === 'ok';
+  }
+
   async function askRatings() {
     let d;
     try { d = await api('/api/agenda/to-rate'); } catch { return; }
@@ -1054,10 +1084,9 @@
   }
   const findAppt = (id) => cache.find((a) => a.id === id);
 
-  async function openList() {
-    await loadUpcoming();
+  function upcomingHtml(list = cache) {
     const role = ctx.role;
-    const html = cache.length ? cache.map((a) => {
+    return list.length ? list.map((a) => {
       const other = role === 'patient' ? a.professional : a.patient;
       return `<div class="appt-item" data-appt="${a.id}">
         <div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap">${avatar(other.name, other.photo, 'sm')}<div class="grow" style="min-width:0"><b>${esc(other.name)}</b><div class="small muted">${esc(a.when)} · ${a.minutes} min · ${a.modality === 'presencial' ? 'presencial' : 'online'}${a.billing === 'convenio' ? ' · plano de saúde' : a.billing === 'local' ? (a.modality === 'presencial' ? ' · paga no consultório' : ' · pagamento direto') : ''}${a.note ? ` · ${esc(a.note)}` : ''}</div><div style="margin-top:4px">${badge(a)}</div></div></div>
@@ -1068,6 +1097,11 @@
         <div class="bk-actions">${buttons(a, role)}${a.conversation_id ? `<button type="button" class="btn sm ghost" data-ag-act="chat" data-ag-id="${a.id}">${ic('chat', 16)} Conversa</button>` : ''}</div>
       </div>`;
     }).join('') : `<p class="muted">Você não tem consultas marcadas.</p>`;
+  }
+  async function openList() {
+    await loadUpcoming();
+    const role = ctx.role;
+    const html = upcomingHtml();
     modal({
       title: role === 'patient' ? 'Minhas consultas' : 'Próximas consultas',
       html: `<div class="appt-list" data-list>${html}</div>`,
@@ -1232,7 +1266,7 @@
   const onChange = (f) => listeners.add(f);
 
   window.AcoliaAgenda = {
-    sendWaReminder, setContext, openBooking, askRatings, takePending, resumeBooking, openDetail, locationHtml, payScreen, acceptAndPay, act, buttons, bindActions, chatCardHtml, previewText,
+    upcomingHtml, rateOne, sendWaReminder, setContext, openBooking, askRatings, takePending, resumeBooking, openDetail, locationHtml, payScreen, acceptAndPay, act, buttons, bindActions, chatCardHtml, previewText,
     mountBar, refreshBar, openList, loadUpcoming, findAppt, onChange, refreshAll, countdown, policyHtml, badge, STATUS,
     get cache() { return cache; },
   };

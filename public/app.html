@@ -40,6 +40,8 @@
       </section>
 
       <section data-view="perguntas" class="narrow hidden" style="max-width:720px" data-qa-root></section>
+      <!-- Versão 3.8: Minhas consultas (Próximas e Histórico) -->
+      <section data-view="consultas" class="narrow hidden" style="max-width:720px" data-my-appts></section>
 
       <section data-view="config" class="narrow hidden" style="max-width:560px">
         <h1 style="font-size:1.5rem">Configurações</h1>
@@ -94,6 +96,7 @@
     <nav class="bottom-nav icons" aria-label="Navegação">
       <a href="#buscar" data-nav="buscar" title="Profissionais" aria-label="Profissionais"><span data-i="therapist"></span></a>
       <a href="#chat" data-nav="chat" title="Mensagens" aria-label="Mensagens"><span data-i="chat"></span><span class="nav-badge" data-unread></span></a>
+      <a href="#consultas" data-nav="consultas" title="Minhas consultas" aria-label="Minhas consultas"><span data-i="calendar"></span></a>
       <a href="#perguntas" data-nav="perguntas" title="Perguntas" aria-label="Perguntas e respostas"><span data-i="qa"></span></a>
       <a href="#config" data-nav="config" title="Configurações" aria-label="Configurações"><span data-i="gear"></span></a>
     </nav>
@@ -114,6 +117,7 @@
   <script src="/js/chat.js"></script>
   <script src="/js/delete-account.js"></script>
   <script src="/js/agenda.js"></script>
+  <script src="/js/my-appts.js"></script>
   <script>
   (async function () {
     const { $, $$, api, ICONS, avatar, esc, toast, handleForm, logout, installApp } = Acolia;
@@ -182,7 +186,7 @@
     const setUnread = (n) => { $('[data-unread]').textContent = n ? String(n) : ''; };
     // Consultas: depois de pagar vai direto para a conversa; aviso fixo com a contagem regressiva
     AcoliaAgenda.setContext({ role: 'patient', onGoChat: (id) => { location.hash = 'chat/' + id; } });
-    AcoliaAgenda.mountBar({ role: 'patient', socket });
+    AcoliaAgenda.mountBar({ role: 'patient', socket, onSee: () => { location.hash = 'consultas'; } });
     setTimeout(() => AcoliaAgenda.askRatings(), 1500); // avaliar a consulta que acabou (1 a 5 estrelas)
     const chat = AcoliaChat.mount($('[data-chat]'), {
       role: 'patient', me, socket, onUnreadChange: setUnread,
@@ -212,7 +216,7 @@
         }
         return;
       }
-      const v = ['buscar', 'perfil', 'chat', 'perguntas', 'config'].includes(view) ? view : 'buscar'; // clínicas: fora por enquanto
+      const v = ['buscar', 'perfil', 'chat', 'perguntas', 'consultas', 'config'].includes(view) ? view : 'buscar'; // clínicas: fora por enquanto
       if (v === 'buscar') backTo = '#' + v;
       if (v === 'config' && !window.__calFeed) { window.__calFeed = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'patient' }); } // Google Agenda (versão 2.8)
       $$('[data-view]').forEach((s) => s.classList.toggle('hidden', s.dataset.view !== v));
@@ -237,6 +241,7 @@
           AcoliaProfile.bindPhotos($('[data-profile]'));
         } catch (e) { $('[data-profile]').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
       }
+      if (v === 'consultas') window.AcoliaMyAppts?.mount($('[data-my-appts]'), { tab: arg || 'proximas' }); // Minhas consultas (versão 3.8)
       if (v === 'perguntas') window.AcoliaQA?.mountPatient($('[data-qa-root]'), { arg: arg || '', profileHref: (p) => '#perfil/' + p.id }); // perguntas e respostas (versão 3.0)
       if (v === 'chat') {
         if (arg === 'suporte') { if (!chat.current?.support) chat.openSupport(); } else if (arg && chat.current?.id !== Number(arg)) chat.open(Number(arg)); // Suporte Acolia: #…/suporte

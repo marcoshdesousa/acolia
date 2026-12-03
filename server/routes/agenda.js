@@ -331,6 +331,15 @@ router.get('/appointments', (req, res) => {
   const col = isPatient(req) ? 'patient_id' : 'professional_id';
   const scope = req.query.scope || 'upcoming';
   let rows;
+  if (scope === 'history') {
+    // Versão 3.8: histórico de consultas — as que já passaram ou terminaram (concluída, cancelada, reembolsada…)
+    const ph = G.ACTIVE.map(() => '?').join(', ');
+    rows = db.prepare(`SELECT * FROM appointments WHERE ${col} = ? AND status <> 'expirada'
+      AND (status NOT IN (${ph}) OR end_at <= ?) ORDER BY start_at DESC LIMIT 300`).all(req.auth.user.id, ...G.ACTIVE, G.iso(G.now() - 30 * MIN));
+    const rated = isPatient(req) ? new Map(db.prepare('SELECT appointment_id, stars FROM appointment_ratings WHERE patient_id = ?').all(req.auth.user.id).map((r) => [r.appointment_id, r.stars])) : new Map();
+    return res.json({ items: rows.map((a) => ({ ...G.view(a, role(req)),
+      my_rating: rated.get(a.id) || null, can_rate: isPatient(req) && a.status === 'concluida' && !rated.has(a.id) })), rules: G.RULES });
+  }
   if (scope === 'all') {
     rows = db.prepare(`SELECT * FROM appointments WHERE ${col} = ? AND status NOT IN ('expirada', 'cancelada', 'nao_realizada') ORDER BY start_at DESC LIMIT 200`).all(req.auth.user.id);
   } else {

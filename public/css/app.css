@@ -2108,3 +2108,16 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .hm-wa.sent { background: #e3f2e9; color: #1f8f52; }
 .hm-wa svg { width: 18px; height: 18px; }
 .wa-preview { background: #e7f6ec; border-radius: 12px 12px 12px 2px; padding: 10px 12px; font-size: .92rem; line-height: 1.45; color: #1d2b25; white-space: pre-wrap; }
+
+/* Versão 3.8: Minhas consultas — histórico */
+.mh-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; padding: 12px; margin-bottom: 12px; }
+.mh-sum b { display: block; font-size: 1.4rem; color: var(--primary); }
+.mh-sum span { font-size: .8rem; color: var(--muted); }
+.mh-q { width: 100%; margin-bottom: 8px; }
+.mh-month { font-size: .95rem; color: var(--muted); margin: 14px 2px 6px; }
+.mh-item { padding: 12px; margin-bottom: 8px; display: grid; gap: 8px; }
+.mh-item .bk-actions { margin-top: 0; }
+.mh-stars { display: inline-flex; gap: 1px; vertical-align: middle; }
+.mh-stars i { display: inline-flex; width: 15px; height: 15px; color: #d9d4c7; }
+.mh-stars i.on { color: #e0a526; }
+.mh-stars svg { width: 15px; height: 15px; }
