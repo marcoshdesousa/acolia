@@ -462,7 +462,12 @@ router.post('/patient-data/terms', (req, res) => res.json({ ok: true, accepted: 
 router.get('/patient-data/:patientId', (req, res) => res.json(require('../patientData').dataFor(req.auth.user, req.params.patientId, req)));
 
 router.get('/patients', (req, res) => {
-  const items = myPatients(req.auth.user.id, filtersOf(req.query));
+  const counts = require('../records').counts(req.auth.user.id);
+  const items = myPatients(req.auth.user.id, filtersOf(req.query)).map((p) => {
+    // Prontuário (versão 2.8): o paciente da Acolia tem um só, seja online ou presencial
+    const record_key = p.kind === 'manual' ? `m${p.id}` : `a${p.id}`;
+    return { ...p, record_key, records: counts.get(record_key)?.n || 0 };
+  });
   res.json({ items, totals: totalsOf(items), period: periodText(req.query) });
 });
 // Adicionar / editar paciente atendido fora da Acolia (presencial ou online)

@@ -375,7 +375,8 @@
     const { items, totals, period } = await api(`/api/professional/patients?${patQuery()}`);
     patItems = items;
     $('[data-pat-list]').innerHTML = items.length ? items.map((p) => `<tr>
-      <td><b>${esc(p.name)}</b>${p.kind === 'manual' ? '<div class="small muted">Adicionado por você</div>' : '<div class="small muted">Pela Acolia</div>'}</td>
+      <td><b>${esc(p.name)}</b>${p.kind === 'manual' ? '<div class="small muted">Adicionado por você</div>' : '<div class="small muted">Pela Acolia</div>'}
+        <button type="button" class="btn sm secondary" style="margin-top:6px" data-pat-rec="${esc(p.record_key)}" data-name="${esc(p.name)}" title="Abrir o prontuário">${ICONS.record.replace('<svg', '<svg style="width:15px;height:15px"')} Prontuário${p.records ? ` (${p.records})` : ''}</button></td>
       <td style="white-space:nowrap">${esc(p.cpf)}</td><td>${esc(p.birth_date)}</td>
       <td>${esc(p.place)}</td><td><span class="badge ${p.modality === 'online' ? 'ok' : ''}">${p.modality === 'online' ? 'Online' : 'Presencial'}</span></td>
       <td class="center">${p.consultas}</td><td>${esc(p.ultima)}</td>
@@ -385,6 +386,11 @@
       <span class="pat-num"><b>${totals.patients}</b> paciente${totals.patients === 1 ? '' : 's'}</span>
       <span class="pat-num"><b>${totals.consultations}</b> consulta${totals.consultations === 1 ? '' : 's'}</span>`;
   }
+  // Prontuário (versão 2.8)
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pat-rec]');
+    if (b) window.AcoliaRecords?.open(b.dataset.patRec, b.dataset.name);
+  });
   window.AcoliaAgenda?.onChange(() => { loadMyPatients().catch(() => {}); loadFinance().catch(() => {}); }); // presencial confirmada entra na lista e no financeiro
 
   // ---------- Financeiro ----------
@@ -673,6 +679,7 @@
   }
 
   // ---------- Rotas ----------
+  let calFeedMounted = false; // Google Agenda (versão 2.8)
   function route() {
     const [view, arg] = (location.hash.slice(1) || 'atendimento').split('/');
     const views = ['profissionais', 'verpro', 'conversas', 'atendimento', 'perfil', 'conta', ...(isSec ? [] : ['chamadas', 'financeiro'])];
@@ -691,6 +698,7 @@
       // Seu desempenho e avaliações (versão 2.7): carrega toda vez que abre (os números mudam)
       if (!isSec && window.AcoliaReviews) { AcoliaReviews.mountStats($('[data-stats-card]')); AcoliaReviews.mountProReviews($('[data-reviews-card]')); }
     }
+    if (v === 'atendimento' && !isSec && !calFeedMounted) { calFeedMounted = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'professional' }); }
     if (v === 'atendimento') { agendaPro.load(); loadCalls().catch((e) => toast(e.message, 'error')); loadMyPatients().catch((e) => toast(e.message, 'error')); }
     if (v === 'conversas') {
       if (arg === 'suporte') { if (!chat.current?.support) chat.openSupport(); } else if (arg && chat.current?.id !== Number(arg)) chat.open(Number(arg)); // Suporte Acolia: #…/suporte

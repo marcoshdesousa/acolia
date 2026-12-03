@@ -41,6 +41,7 @@
 
       <section data-view="config" class="narrow hidden" style="max-width:560px">
         <h1 style="font-size:1.5rem">Configurações</h1>
+        <div class="card stack" data-calfeed-card style="margin-bottom:16px"></div>
         <div class="card stack">
           <div class="row">
             <span data-photo></span>
@@ -101,6 +102,7 @@
   <script src="/js/catalog.js"></script>
   <script src="/js/profile-view.js"></script>
   <script src="/js/reviews.js"></script>
+  <script src="/js/calendar-feed.js"></script>
   <script src="/js/clinic-view.js"></script>
   <script src="/js/social.js"></script>
   <script src="/js/voice.js"></script>
@@ -208,6 +210,7 @@
       }
       const v = ['buscar', 'perfil', 'chat', 'config'].includes(view) ? view : 'buscar'; // clínicas: fora por enquanto
       if (v === 'buscar') backTo = '#' + v;
+      if (v === 'config' && !window.__calFeed) { window.__calFeed = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'patient' }); } // Google Agenda (versão 2.8)
       $$('[data-view]').forEach((s) => s.classList.toggle('hidden', s.dataset.view !== v));
       $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (v === 'perfil' ? backTo.slice(1) : v)));
       $('[data-back]').setAttribute('href', backTo);

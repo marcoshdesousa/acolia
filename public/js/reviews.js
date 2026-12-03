@@ -107,7 +107,7 @@
       const max = Math.max(1, ...d.series.map((x) => x.view));
       const conv = t.view ? Math.round(((t.msg + t.book) / t.view) * 100) : 0;
       box.innerHTML = `<div class="row between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">${ic('chart', 22)} Seu desempenho</h2>
-          <div class="seg" role="tablist">${[7, 30, 90].map((n) => `<button type="button" role="tab" class="${n === days ? 'on' : ''}" data-st-days="${n}">${n} dias</button>`).join('')}</div></div>
+          <div class="st-seg" role="tablist">${[7, 30, 90].map((n) => `<button type="button" role="tab" class="${n === days ? 'on' : ''}" data-st-days="${n}">${n} dias</button>`).join('')}</div></div>
         <p class="small muted" style="margin:0">Como os pacientes encontram o seu perfil. Comparado com os ${days} dias anteriores.</p>
         <div class="st-grid">${['view', 'search', 'msg', 'book', 'conversations', 'appointments'].map((k) => `<div class="st-tile" title="${esc(LABEL[k][1])}"><span class="small muted">${esc(LABEL[k][0])}</span><b>${num(t[k])}</b>${diff(t[k], p[k])}</div>`).join('')}</div>
         <div class="st-chart" aria-label="Visitas ao perfil por dia">${d.series.map((x) => `<i title="${x.day.split('-').reverse().join('/')}: ${x.view} visita(s)" style="height:${Math.max(3, Math.round((x.view / max) * 100))}%" class="${x.view ? '' : 'zero'}"></i>`).join('')}</div>

@@ -1,7 +1,7 @@
 /* Service worker — permite instalar o app e abre mais rápido.
    Dados (API, chat, chamadas) nunca são guardados em cache. */
-const VERSION = 'acolia-v234';
-const SHELL = ['/css/app.css', '/js/common.js', '/js/chat.js', '/js/voice.js', '/js/social.js', '/js/specialties.js', '/js/agenda.js', '/js/agenda-pro.js', '/js/catalog.js', '/js/profile-view.js', '/js/reviews.js', '/js/call.js', '/js/painel.js', '/js/delete-account.js', '/js/docs.js', '/js/quick-replies.js', '/js/secretary.js', '/js/admin-messages.js', '/js/clinic-view.js', '/js/admin-clinics.js',
+const VERSION = 'acolia-v235';
+const SHELL = ['/css/app.css', '/js/common.js', '/js/chat.js', '/js/voice.js', '/js/social.js', '/js/specialties.js', '/js/agenda.js', '/js/agenda-pro.js', '/js/catalog.js', '/js/profile-view.js', '/js/reviews.js', '/js/records.js', '/js/calendar-feed.js', '/js/call.js', '/js/painel.js', '/js/delete-account.js', '/js/docs.js', '/js/quick-replies.js', '/js/secretary.js', '/js/admin-messages.js', '/js/clinic-view.js', '/js/admin-clinics.js',
   '/img/logo-simbolo.png', '/img/acolia-saude-simbolo.png', '/img/acolia-icone.png', '/img/acolia-logo.png', '/img/logo-nome.png', '/img/logo-completo-branco.png', '/img/favicon.png', '/img/app-icon-192.png', '/offline.html', '/atualizando.html'];
 // Páginas guardadas para abrir rápido (e sem internet mostrar a última versão)
 const PAGES = ['/', '/app', '/painel', '/entrar', '/clinica'];

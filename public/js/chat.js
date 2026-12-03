@@ -305,7 +305,8 @@
         pop.className = 'fn-pop';
         pop.setAttribute('role', 'menu');
         pop.innerHTML = `${window.AcoliaQuick ? `<button type="button" role="menuitem" data-fn-quick>${ICONS.chat}<span><b>Mensagens prontas</b><small>Escolha uma e mande com um toque</small></span></button>` : ''}
-          ${window.AcoliaAgenda ? `<button type="button" role="menuitem" data-fn-schedule>${ICONS.calendar}<span><b>Agendar consulta</b><small>O paciente recebe e paga o Pix aqui</small></span></button>` : ''}
+          ${window.AcoliaAgenda ? `<button type="button" role="menuitem" data-fn-schedule>${ICONS.calendar}<span><b>Agendar consulta</b><small>Pix pelo app, pagamento direto ou plano de saúde</small></span></button>` : ''}
+          ${!secretary && window.AcoliaRecords ? `<button type="button" role="menuitem" data-fn-record>${ICONS.record}<span><b>Prontuário</b><small>Anotações das sessões, histórico e anexos</small></span></button>` : ''}
           ${role === 'professional' && !secretary ? `<button type="button" role="menuitem" data-fn-call>${ICONS.video}<span><b>Chamada de vídeo agora</b><small>Cria a chamada e manda o link para o paciente</small></span></button>` : ''}
           <button type="button" role="menuitem" data-fn-photo>${ICONS.camera}<span><b>Enviar foto</b><small>Ex.: o comprovante do reembolso</small></span></button>
           ${!secretary && window.AcoliaPlans && ['nutri', 'fisio'].includes(getMe()?.portal) ? `<button type="button" role="menuitem" data-fn-plan>${ICONS.doc}<span><b>${getMe().portal === 'nutri' ? 'Plano alimentar' : 'Plano de exercícios'}</b><small>${getMe().portal === 'nutri' ? 'Refeições, substituições e lista de compras' : 'Séries, repetições e "Fiz hoje" para o paciente'}</small></span></button>
@@ -329,6 +330,7 @@
               .then((call) => { if (w) w.location.href = `/atendimento?codigo=${encodeURIComponent(call.patient_code)}`; toast('Chamada criada: o paciente recebeu o link na conversa.'); })
               .catch((ex) => { w?.close(); toast(ex.message, 'error'); });
           }
+          else if (b.hasAttribute('data-fn-record')) window.AcoliaRecords.open(`a${state.current.peer.id}`, state.current.peer.name);
           else if (b.hasAttribute('data-fn-schedule')) window.AcoliaAgenda.openBooking({ mode: 'propose', conversationId: state.current.id, patientId: state.current.peer.id, peerName: state.current.peer.name, me: getMe() });
           else photoInput.click();
         });

@@ -109,6 +109,9 @@ function createApp() {
   app.use('/api/patient', require('./routes/patient').router);
   app.use('/api/clinic', require('./routes/clinic').router); // painel da clínica (versão 1.3)
   app.use('/api/professional/finance', require('./routes/finance').router); // Financeiro (só o profissional)
+  app.use(require('./calendarFeed').publicRouter); // Google Agenda: link de assinatura (versão 2.8)
+  app.use('/api/calendar-feed', require('./calendarFeed').router);
+  app.use('/api/professional/records', require('./records').router); // prontuário eletrônico (versão 2.8)
   app.use('/api/professional', require('./routes/professional').router);
   app.use('/api/chat', require('./routes/chat').router);
   app.use('/api/support', require('./routes/support').router); // Suporte Acolia (conversa fixa no topo)

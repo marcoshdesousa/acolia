@@ -43,7 +43,7 @@ function client() {
     if (set) cookie = set.split(';')[0];
     return { status: res.status, data: await res.json().catch(() => null) };
   };
-  return { get: (u) => call('GET', u), post: (u, b = {}) => call('POST', u, b), put: (u, b = {}) => call('PUT', u, b) };
+  return { get: (u) => call('GET', u), post: (u, b = {}) => call('POST', u, b), put: (u, b = {}) => call('PUT', u, b), get cookie() { return cookie; } };
 }
 
 // Segunda-feira, 07/01/2030, 09:00 em Brasília
@@ -280,4 +280,73 @@ test('estatísticas do perfil: visitas, busca, toques e consultas', async () => 
   const list = await ana.get('/api/professionals?state=todos');
   const me = list.data.items.find((p) => p.id === C.id);
   assert.ok(Array.isArray(me.next_available.times) && me.next_available.times.length >= 1);
+});
+
+test('prontuário: termo, anotação com anexo, editar (guarda a versão), apagar e PDF', async () => {
+  const key = `a${(await C.cl.get('/api/chat/conversations')).data.items.find((c) => /Ana/.test(c.peer.name)).peer.id}`;
+  let r = await C.cl.get(`/api/professional/records/${key}`);
+  assert.equal(r.status, 428, 'pede o termo de sigilo antes');
+  const t = await C.cl.get('/api/professional/patient-data/terms');
+  r = await C.cl.post('/api/professional/patient-data/terms', { accept: true, version: t.data.version, name: t.data.full_name });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  r = await C.cl.get(`/api/professional/records/${key}`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.patient.name, 'Ana Lima Castro');
+  assert.ok(r.data.appointments.length >= 1, 'consultas com a paciente');
+  // Nova anotação com anexo (multipart)
+  const fd = new FormData();
+  fd.append('kind', 'sessao'); fd.append('entry_date', '2030-01-09'); fd.append('title', 'Sessão 1');
+  fd.append('body', 'Paciente relata ansiedade no trabalho.\nCombinamos exercícios de respiração.');
+  fd.append('files', new Blob([Buffer.from('%PDF-1.4 teste')], { type: 'application/pdf' }), 'exame.pdf');
+  const res = await fetch(`${base}/api/professional/records/${key}`, { method: 'POST', body: fd, headers: { Cookie: C.cl.cookie } });
+  const entry = await res.json();
+  assert.equal(res.status, 201, JSON.stringify(entry));
+  assert.equal(entry.files.length, 1);
+  assert.equal(entry.files[0].name, 'exame.pdf');
+  // O anexo só abre para o profissional
+  const file = await fetch(base + entry.files[0].url, { headers: { Cookie: C.cl.cookie } });
+  assert.equal(file.status, 200);
+  assert.ok([401, 403].includes((await fetch(base + entry.files[0].url)).status));
+  assert.equal((await ana.get(entry.files[0].url)).status, 403);
+  // Editar guarda a versão
+  r = await C.cl.put(`/api/professional/records/entry/${entry.id}`, { body: 'Texto revisado.' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.edited, true);
+  // Outro profissional não abre
+  const O = await mkPro('Otavio Outro Lima', 'otavio.outro@example.com', '11955556666', 'CRP 06/61009');
+  assert.equal((await O.cl.get(`/api/professional/records/${key}`)).status, 428);
+  // PDF
+  const pdf = await fetch(`${base}/api/professional/records/${key}/pdf`, { headers: { Cookie: C.cl.cookie } });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.ok((await pdf.arrayBuffer()).byteLength > 1000);
+  // Apagar
+  assert.equal((await fetch(`${base}/api/professional/records/entry/${entry.id}`, { method: 'DELETE', headers: { Cookie: C.cl.cookie } })).status, 200);
+  r = await C.cl.get(`/api/professional/records/${key}`);
+  assert.equal(r.data.entries.length, 0);
+});
+
+test('Google Agenda: link secreto com as consultas (e link novo)', async () => {
+  let r = await C.cl.get('/api/calendar-feed');
+  assert.equal(r.status, 200);
+  assert.match(r.data.url, /\/agenda\/[\w-]+\.ics$/);
+  assert.match(r.data.google, /calendar\.google\.com/);
+  const path1 = new URL(r.data.url).pathname;
+  let ics = await fetch(base + path1);
+  assert.equal(ics.status, 200);
+  assert.match(ics.headers.get('content-type'), /text\/calendar/);
+  const body = await ics.text();
+  assert.match(body, /BEGIN:VCALENDAR/);
+  assert.match(body, /UID:consulta-\d+@acolia/);
+  assert.match(body, /Bia N\./, 'só o primeiro nome e a inicial');
+  assert.doesNotMatch(body, /Rocha Nunes/);
+  // Paciente também tem o seu
+  r = await bia.get('/api/calendar-feed');
+  ics = await fetch(base + new URL(r.data.url).pathname);
+  assert.match(await ics.text(), /Clara Consultorio Reis/);
+  // Link novo: o antigo para
+  r = await C.cl.post('/api/calendar-feed/reset', {});
+  assert.notEqual(new URL(r.data.url).pathname, path1);
+  assert.equal((await fetch(base + path1)).status, 404);
+  assert.equal((await client().get('/api/calendar-feed')).status, 401);
 });
