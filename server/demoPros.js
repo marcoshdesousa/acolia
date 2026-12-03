@@ -135,4 +135,25 @@ function extrasOnce() {
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(K, new Date().toISOString());
 }
 
-module.exports = { createOnce, clearRegistriesOnce, onlineNoAgendaOnce, realPhotosOnce, extrasOnce, LIST, PASSWORD, KEY };
+// Pedido do dono (dezembro de 2026): apaga TODAS as contas de teste, uma vez — os 24 profissionais de
+// demonstração (PSI01…FIS08), o Profissional Teste e o Paciente Teste. Igual ao botão do admin
+// "Apagar todas as contas de teste". Contas reais não são tocadas (só is_test = 1). Não voltam sozinhas.
+function removeAllTestOnce(key = 'all_test_accounts_removed_v1') {
+  if (db.prepare('SELECT 1 FROM settings WHERE key = ?').get(key)) return null;
+  const out = { professionals: 0, patients: 0 };
+  for (const p of db.prepare("SELECT * FROM professionals WHERE is_test = 1 AND status <> 'excluido'").all()) {
+    require('./routes/professional').wipeProfessional(p);
+    db.prepare('UPDATE professionals SET code = ?, slug = NULL WHERE id = ?').run(`excluido-${p.id}`, p.id);
+    out.professionals++;
+  }
+  for (const p of db.prepare("SELECT * FROM patients WHERE is_test = 1 AND status <> 'excluido'").all()) {
+    require('./routes/patient').wipePatient(p);
+    out.patients++;
+  }
+  try { require('./agenda').touch(); } catch { /* ignora */ }
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(key, new Date().toISOString());
+  console.log(`[contas de teste] apagadas: ${out.professionals} profissional(is) e ${out.patients} paciente(s)`);
+  return out;
+}
+
+module.exports = { createOnce, clearRegistriesOnce, onlineNoAgendaOnce, realPhotosOnce, extrasOnce, removeAllTestOnce, LIST, PASSWORD, KEY };
