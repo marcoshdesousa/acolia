@@ -1931,7 +1931,7 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 @media (max-width: 480px) { .seo-card { grid-template-columns: 64px 1fr; } .seo-photo { width: 64px; height: 64px; } }
 
 /* Rodapé da página inicial: só os símbolos do WhatsApp e do Instagram, discretos */
-.footer-social { display: inline-flex; gap: 12px; align-items: center; }
+.footer-social { display: flex; gap: 12px; align-items: center; flex-basis: 100%; }
 .footer-social a { display: inline-flex; width: 18px; height: 18px; color: currentColor; opacity: .45; transition: opacity .15s; }
 .footer-social a:hover, .footer-social a:focus-visible { opacity: .85; }
 .footer-social svg { width: 100%; height: 100%; }
