@@ -568,7 +568,7 @@
     }
   }
 
-  // ---------- Avaliação da consulta (paciente): de 1 a 5 estrelas, sem texto ----------
+  // ---------- Avaliação da consulta (paciente): de 1 a 5 estrelas e um comentário opcional (versão 2.7) ----------
   // Aparece ao abrir o app depois de uma consulta concluída. "Agora não" pergunta de novo no dia seguinte.
   async function askRatings() {
     let d;
@@ -584,7 +584,10 @@
         html: `<div class="row" style="gap:12px;margin-bottom:6px">${avatar(a.professional.name, a.professional.photo, 'md')}<div><b>${esc(a.professional.name)}</b><div class="muted small">${esc(a.when)}</div></div></div>
           <div class="rate-stars" role="radiogroup" aria-label="Nota de 1 a 5">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" role="radio" aria-checked="false" aria-label="${n} estrela${n > 1 ? 's' : ''}: ${esc(d.labels[n])}">${STAR}</button>`).join('')}</div>
           <div class="rate-label" data-rate-label>Toque nas estrelas</div>
-          <p class="small muted center" style="margin:6px 0 0">A sua nota ajuda outros pacientes. O profissional não vê quem avaliou.</p>`,
+          <label class="small" for="rate-comment" style="display:block;margin-top:12px;font-weight:700">Conte como foi <span class="muted" style="font-weight:600">(opcional)</span></label>
+          <textarea id="rate-comment" data-rate-comment rows="3" maxlength="800" style="width:100%" placeholder="Ex.: Me senti acolhida, a profissional explicou tudo com calma."></textarea>
+          <label class="check small" style="margin-top:8px"><input type="checkbox" data-rate-name> Mostrar meu primeiro nome (sem marcar, aparece "Paciente da Acolia")</label>
+          <p class="small muted center" style="margin:6px 0 0">A sua avaliação aparece no perfil e ajuda outros pacientes. Não escreva telefone, e-mail ou dados de saúde.</p>`,
         onOpen: (dlg) => $$('[data-star]', dlg).forEach((b) => b.addEventListener('click', () => {
           stars = Number(b.dataset.star);
           $$('[data-star]', dlg).forEach((x) => { const on = Number(x.dataset.star) <= stars; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(Number(x.dataset.star) === stars)); });
@@ -592,7 +595,10 @@
         })),
         actions: [{ label: 'Agora não', value: 'skip', class: 'secondary' }, { label: 'Enviar avaliação', handler: async () => {
           if (!stars) { toast('Toque nas estrelas para dar a sua nota.', 'error'); return false; }
-          try { await api(`/api/agenda/appointments/${a.id}/rate`, { method: 'POST', body: { stars } }); toast('Obrigado pela avaliação!'); return 'ok'; } catch (e) { toast(e.message, 'error'); return false; }
+          const dlg = document.querySelector('dialog[open] [data-rate-comment]')?.closest('dialog');
+          const comment = dlg?.querySelector('[data-rate-comment]')?.value || '';
+          const showName = !!dlg?.querySelector('[data-rate-name]')?.checked;
+          try { await api(`/api/agenda/appointments/${a.id}/rate`, { method: 'POST', body: { stars, comment, show_name: showName } }); toast('Obrigado pela avaliação!'); return 'ok'; } catch (e) { toast(e.message, 'error'); return false; }
         } }],
       });
       if (v !== 'ok') {

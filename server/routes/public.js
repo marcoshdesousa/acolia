@@ -168,6 +168,7 @@ router.get('/professionals', (req, res) => {
     rows.sort((a, b) => near(a) - near(b) || rnd.get(a.id) - rnd.get(b.id));
   }
 
+  try { require('../stats').searched(req, rows.map((p) => p.id)); } catch (e) { console.warn('[estatísticas]', e.message); }
   res.json({
     loggedIn: !!me,
     state: state || null,
@@ -201,7 +202,24 @@ router.get('/professionals/:id', (req, res) => {
     out.is_self = role === 'professional' && req.auth.user.id === p.id;
     out.viewer_role = role;
   }
+  require('../stats').bump(req, p.id, 'view'); // estatísticas do perfil (versão 2.7)
   res.json(out);
+});
+
+// Avaliações com comentário (versão 2.7): média, quantas de cada estrela e os comentários, com "Ver mais"
+router.get('/professionals/:id/reviews', (req, res) => {
+  const p = db.prepare('SELECT * FROM professionals WHERE id = ?').get(Number(req.params.id));
+  if (!p || !isVisible(p)) throw new U.HttpError(404, 'Profissional não encontrado.');
+  res.json(require('../reviews').forProfile(p.id, { offset: req.query.offset, limit: req.query.limit }));
+});
+
+// Toques em "Enviar mensagem", "Agendar consulta" e "Abrir no Google Maps" (estatísticas do perfil)
+router.post('/stats/click', (req, res) => {
+  const kind = String(req.body?.kind || '');
+  if (!['msg', 'book', 'maps'].includes(kind)) throw new U.HttpError(400, 'Tipo inválido.');
+  const p = db.prepare('SELECT id FROM professionals WHERE id = ?').get(Number(req.body?.pro_id));
+  if (p) require('../stats').bump(req, p.id, kind);
+  res.json({ ok: true });
 });
 
 module.exports = { router };

@@ -298,7 +298,8 @@ function nextAvailable(pro) {
     const busy = loadBusy(pro.id, fromLocal(today, 0), fromLocal(last, 0) + 1440 * MIN);
     for (let date = today; date <= last && !value; date = addDays(date, 1)) {
       const s = slotsForDay(pro, date, { busy });
-      if (s.length) value = { date, label: dayLabel(date), first: s[0].label };
+      // Versão 2.7: os próximos horários do dia aparecem no cartão da busca
+      if (s.length) value = { date, label: dayLabel(date), first: s[0].label, times: s.slice(0, 4).map((x) => x.label), more: Math.max(0, s.length - 4) };
     }
   }
   nextCache.set(pro.id, { v: version, at: now(), value });
@@ -311,7 +312,7 @@ function nextAvailableFor(pro, patientId) {
   const last = maxDate(pro);
   for (let date = localDate(now()); date <= last; date = addDays(date, 1)) {
     const s = slotsForDay(pro, date, { patientId });
-    if (s.length) return { date, label: dayLabel(date), first: s[0].label };
+    if (s.length) return { date, label: dayLabel(date), first: s[0].label, times: s.slice(0, 4).map((x) => x.label), more: Math.max(0, s.length - 4) };
   }
   return null;
 }

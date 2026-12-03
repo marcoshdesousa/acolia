@@ -31,6 +31,15 @@ function ownFor(req, row) {
 }
 router.get('/me', (req, res) => res.json(ownFor(req, req.auth.user)));
 
+// ---------- Avaliações e estatísticas do perfil (versão 2.7) ----------
+router.get('/reviews', (req, res) => res.json({ items: require('../reviews').forPro(req.auth.user.id), summary: require('../ratings').summary(req.auth.user.id) }));
+router.post('/reviews/:id/reply', (req, res) => {
+  if (req.auth.secretary) throw new U.HttpError(403, 'Só o profissional responde as avaliações.');
+  res.json(require('../reviews').reply(req.auth.user.id, req.params.id, req.body.reply));
+});
+router.post('/reviews/:id/report', (req, res) => res.json(require('../reviews').report(req.auth.user.id, req.params.id)));
+router.get('/stats', (req, res) => res.json(require('../stats').summary(req.auth.user.id, req.query.days)));
+
 // ---------- Secretária (versão 1.1.3): uma por profissional; login e senha gerados pelo sistema ----------
 const SEC = require('../secretary');
 router.get('/secretary', (req, res) => res.json({ secretary: SEC.ofPro(req.auth.user.id) }));

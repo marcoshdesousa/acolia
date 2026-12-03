@@ -114,7 +114,8 @@ router.get('/to-rate', (req, res) => {
 });
 router.post('/appointments/:id/rate', (req, res) => {
   if (!isPatient(req)) throw new U.HttpError(403, 'Só o paciente avalia a consulta.');
-  res.json(require('../ratings').rate(req.auth.user.id, req.params.id, req.body.stars));
+  // Versão 2.7: com comentário (opcional) e a escolha de mostrar o primeiro nome
+  res.json(require('../reviews').rate(req.auth.user.id, req.params.id, { stars: req.body.stars, comment: req.body.comment, show_name: !!req.body.show_name }));
 });
 
 // ---------- Paciente marca ----------

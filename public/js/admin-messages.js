@@ -8,7 +8,7 @@
   const { $, $$, esc, api, toast, avatar, fmtTime, fmtDay, fmtShort, confirmDialog, shrinkImage, modal } = window.Acolia;
   const root = $('[data-view="mensagens"]');
   if (!root) return;
-  const panes = { suporte: $('[data-msg-pane="suporte"]', root), todos: $('[data-msg-pane="todos"]', root), avisos: $('[data-msg-pane="avisos"]', root) };
+  const panes = { suporte: $('[data-msg-pane="suporte"]', root), todos: $('[data-msg-pane="todos"]', root), avisos: $('[data-msg-pane="avisos"]', root), avaliacoes: $('[data-msg-pane="avaliacoes"]', root) };
   let current = null; // conversa de suporte aberta
   let filter = '';
 
@@ -19,6 +19,26 @@
     if (name === 'suporte') loadThreads();
     if (name === 'todos') renderBroadcast();
     if (name === 'avisos') loadNotices();
+    if (name === 'avaliacoes') loadReviews();
+  }
+
+  // ---------- Avaliações (versão 2.7): esconder comentário ofensivo ou com dados pessoais ----------
+  async function loadReviews() {
+    const box = panes.avaliacoes;
+    box.innerHTML = '<div class="spinner"></div>';
+    let d;
+    try { d = await api('/api/admin/reviews'); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    const R = window.AcoliaReviews;
+    box.innerHTML = `<p class="small muted">Comentários das avaliações (os que o profissional pediu para olhar aparecem primeiro). Esconder tira só o texto do perfil: a nota continua valendo.</p>
+      <div class="rv-list">${d.items.length ? d.items.map((r) => `<div class="rv-item">
+          <div class="rv-head">${R ? R.starsRow(r.stars, 15) : `${r.stars} estrelas`}<b class="small">${esc(r.professional_name || '')}</b><span class="small muted">por ${esc(r.patient_name || '')} (${esc(r.name)}) · ${esc(r.date)}</span>
+            ${r.reported ? '<span class="badge warn">Pediu para olhar</span>' : ''}${r.hidden ? '<span class="badge">Escondido</span>' : ''}</div>
+          <p class="rv-text">${esc(r.comment)}</p>${r.reply ? `<div class="rv-reply"><b class="small">Resposta</b><p>${esc(r.reply)}</p></div>` : ''}
+          <div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn sm ${r.hidden ? 'secondary' : 'danger'}" data-rv-hide="${r.id}" data-to="${r.hidden ? 0 : 1}">${r.hidden ? 'Mostrar de novo' : 'Esconder comentário'}</button>
+            ${r.reported && !r.hidden ? `<button type="button" class="btn sm ghost" data-rv-hide="${r.id}" data-to="0">Está tudo certo</button>` : ''}</div></div>`).join('') : '<p class="muted">Ainda não há comentários.</p>'}</div>`;
+    $$('[data-rv-hide]', box).forEach((b) => b.addEventListener('click', async () => {
+      try { await api(`/api/admin/reviews/${b.dataset.rvHide}/hidden`, { method: 'POST', body: { hidden: b.dataset.to === '1' } }); toast('Pronto ✓'); loadReviews(); } catch (e) { toast(e.message, 'error'); }
+    }));
   }
   $$('[data-msg-tab]', root).forEach((b) => b.addEventListener('click', () => tab(b.dataset.msgTab)));
 
@@ -209,6 +229,6 @@
   }
   setTimeout(refreshBadge, 1500);
 
-  window.AcoliaAdminMessages = { show: (arg) => tab(['suporte', 'todos', 'avisos'].includes(arg) ? arg : ($('[data-msg-tab].on', root)?.dataset.msgTab || 'suporte')) };
+  window.AcoliaAdminMessages = { show: (arg) => tab(['suporte', 'todos', 'avisos', 'avaliacoes'].includes(arg) ? arg : ($('[data-msg-tab].on', root)?.dataset.msgTab || 'suporte')) };
   if (location.hash.startsWith('#mensagens')) setTimeout(() => window.AcoliaAdminMessages.show(location.hash.split('/')[1]), 800);
 })();

@@ -686,7 +686,11 @@
     if (v === 'verpro' && arg) showPro(Number(arg));
     if (v === 'chamadas') { callsPage?.load(); renderCallsNew(); }
     if (v === 'financeiro') loadFinance().catch((e) => toast(e.message, 'error'));
-    if (v === 'perfil') renderPhotos();
+    if (v === 'perfil') {
+      renderPhotos();
+      // Seu desempenho e avaliações (versão 2.7): carrega toda vez que abre (os números mudam)
+      if (!isSec && window.AcoliaReviews) { AcoliaReviews.mountStats($('[data-stats-card]')); AcoliaReviews.mountProReviews($('[data-reviews-card]')); }
+    }
     if (v === 'atendimento') { agendaPro.load(); loadCalls().catch((e) => toast(e.message, 'error')); loadMyPatients().catch((e) => toast(e.message, 'error')); }
     if (v === 'conversas') {
       if (arg === 'suporte') { if (!chat.current?.support) chat.openSupport(); } else if (arg && chat.current?.id !== Number(arg)) chat.open(Number(arg)); // Suporte Acolia: #…/suporte

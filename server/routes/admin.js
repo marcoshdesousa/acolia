@@ -162,6 +162,10 @@ router.get('/locations', (_req, res) => {
 });
 
 // ---------- Profissionais ----------
+// Avaliações com comentário (versão 2.7): a equipe esconde comentário ofensivo ou com dados pessoais
+router.get('/reviews', (req, res) => res.json({ items: require('../reviews').forAdmin() }));
+router.post('/reviews/:id/hidden', (req, res) => res.json(require('../reviews').setHidden(req.params.id, !!req.body.hidden)));
+
 router.get('/professionals', (req, res) => {
   let rows = db.prepare("SELECT * FROM professionals WHERE status NOT IN ('oficial', 'clinica') ORDER BY created_at DESC").all();
   if ([...PRO_STATUSES, 'excluido'].includes(req.query.status)) rows = rows.filter((r) => r.status === req.query.status);

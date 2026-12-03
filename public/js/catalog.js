@@ -37,6 +37,10 @@
     const sp = String(p.specialties || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 2);
     const min = p.price_min_cents != null ? p.price_min_cents : p.price_cents;
     const when = whenLabel(p.next_available || p.next_hint);
+    // Versão 2.7: os próximos horários livres aparecem no cartão (tocar abre o perfil, onde marca)
+    const nx = p.next_available;
+    const slots = nx && Array.isArray(nx.times) && nx.times.length && !p.test_only
+      ? `<div class="pc-slots"><span class="small muted">${esc(nx.label)}:</span>${nx.times.map((t) => `<span class="pc-slot">${esc(t)}</span>`).join('')}${nx.more ? `<span class="pc-slot more">+${nx.more}</span>` : ''}</div>` : '';
     const ini = String(p.name || '').split(/\s+/).filter(Boolean).map((w) => w[0]).filter((c, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase();
     const price = p.locked
       ? `<div class="pc-price lock">${ICONS.lock || ''} Entre para ver o valor</div>`
@@ -53,7 +57,9 @@
       <div class="pc-body">
         <div class="pc-name">${esc(p.name)}</div>
         <div class="pc-prof">${esc(p.profession)}</div>
+        ${p.rating && p.rating.count ? `<div class="pc-rating">${Acolia.ratingHtml(p.rating, { short: true })}</div>` : ''}
         ${sp.length ? `<div class="pc-sp">${sp.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
+        ${slots}
         ${price}
       </div>
     </article>`;

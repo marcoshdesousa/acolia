@@ -225,3 +225,59 @@ test('secretária: ninguém cria mais', async () => {
   const r = await C.cl.post('/api/professional/secretary', {});
   assert.equal(r.status, 410);
 });
+
+test('avaliação com comentário: média, comentários, resposta do profissional e moderação', async () => {
+  const { db } = require('../server/db');
+  // A consulta pelo plano (dia 09) aconteceu
+  const a = db.prepare("SELECT id FROM appointments WHERE professional_id = ? AND billing = 'convenio' ORDER BY id DESC").get(C.id);
+  db.prepare("UPDATE appointments SET status = 'concluida' WHERE id = ?").run(a.id);
+  clock = Date.parse('2030-01-09T15:00:00.000Z');
+  let r = await ana.get('/api/agenda/to-rate');
+  assert.ok(r.data.items.some((x) => x.id === a.id));
+  r = await ana.post(`/api/agenda/appointments/${a.id}/rate`, { stars: 5, comment: 'Me senti muito acolhida. Meu zap é (11) 98888-7777', show_name: true });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.match(r.data.comment, /\[telefone removido\]/, 'tira telefone do comentário');
+  r = await client().get(`/api/professionals/${C.id}/reviews`);
+  assert.equal(r.data.summary.avg, 5);
+  assert.equal(r.data.summary.count, 1);
+  assert.equal(r.data.distribution[5], 1);
+  assert.equal(r.data.items[0].name, 'Ana C.');
+  // Profissional responde
+  r = await C.cl.get('/api/professional/reviews');
+  assert.equal(r.data.items.length, 1);
+  r = await C.cl.post(`/api/professional/reviews/${a.id}/reply`, { reply: 'Obrigada, Ana!' });
+  assert.equal(r.status, 200);
+  r = await client().get(`/api/professionals/${C.id}/reviews`);
+  assert.equal(r.data.items[0].reply, 'Obrigada, Ana!');
+  // Pede para a equipe olhar; a equipe esconde o texto (a nota continua)
+  assert.equal((await C.cl.post(`/api/professional/reviews/${a.id}/report`, {})).status, 200);
+  r = await admin.get('/api/admin/reviews');
+  assert.equal(r.data.items[0].reported, true);
+  assert.equal((await admin.post(`/api/admin/reviews/${a.id}/hidden`, { hidden: true })).status, 200);
+  r = await client().get(`/api/professionals/${C.id}/reviews`);
+  assert.equal(r.data.items.length, 0);
+  assert.equal(r.data.summary.count, 1);
+  // Não avalia duas vezes
+  assert.equal((await ana.post(`/api/agenda/appointments/${a.id}/rate`, { stars: 1 })).status, 409);
+});
+
+test('estatísticas do perfil: visitas, busca, toques e consultas', async () => {
+  const bob = client();
+  await bob.get(`/api/professionals/${C.id}`);
+  await bob.get(`/api/professionals/${C.id}`); // a mesma pessoa conta uma vez por dia
+  await ana.get(`/api/professionals/${C.id}`);
+  await ana.get('/api/professionals?state=todos');
+  await ana.post('/api/stats/click', { pro_id: C.id, kind: 'book' });
+  await C.cl.get(`/api/professionals/${C.id}`); // o próprio profissional não conta
+  assert.equal((await ana.post('/api/stats/click', { pro_id: C.id, kind: 'hack' })).status, 400);
+  const r = await C.cl.get('/api/professional/stats?days=7');
+  assert.equal(r.status, 200);
+  assert.ok(r.data.totals.view >= 2, JSON.stringify(r.data.totals));
+  assert.ok(r.data.totals.search >= 1);
+  assert.equal(r.data.totals.book, 1);
+  assert.equal(r.data.series.length, 7);
+  // Próximos horários no cartão da busca
+  const list = await ana.get('/api/professionals?state=todos');
+  const me = list.data.items.find((p) => p.id === C.id);
+  assert.ok(Array.isArray(me.next_available.times) && me.next_available.times.length >= 1);
+});
