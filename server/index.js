@@ -101,6 +101,7 @@ function createApp() {
   // ficam marcadas (o pedido inteiro "sabe" que foi ela)
   const SEC = require('./secretary');
   app.use(SEC.guard);
+  app.use(SEC.logger); // versão 3.1: o que a secretária faz fica registrado
   app.use((req, _res, next) => SEC.ctx.run({ secretaryId: req.auth?.secretary?.id || null }, next));
   require('./clinics'); // tabela das clínicas (versão 1.3)
   require('./blocklist'); // lista de bloqueados (cria a tabela e inclui quem já estava bloqueado)
@@ -113,6 +114,8 @@ function createApp() {
   app.use(require('./calendarFeed').publicRouter); // Google Agenda: link de assinatura (versão 2.8)
   app.use('/api/calendar-feed', require('./calendarFeed').router);
   app.use('/api/qa', require('./qa').router); // perguntas e respostas (versão 3.0)
+  app.use('/api/secretaria', require('./routes/secretary').router); // convite e troca de profissional (versão 3.1)
+  app.get('/secretaria/:token', (_req, res) => res.sendFile(path.join(pub, 'secretaria.html')));
   app.use('/api/professional/records', require('./records').router); // prontuário eletrônico (versão 2.8)
   app.use('/api/professional', require('./routes/professional').router);
   app.use('/api/chat', require('./routes/chat').router);

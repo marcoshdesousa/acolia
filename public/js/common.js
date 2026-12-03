@@ -354,7 +354,7 @@
     el.className = 'notice warn renew-banner';
     el.innerHTML = a.trial
       ? `<div class="grow"><b>${a.ended ? 'Os seus 7 dias grátis terminaram' : 'Os seus 7 dias grátis estão acabando'}</b>
-        <div class="small">${a.ended ? `Terminaram em <b>${brDate(a.until)}</b>.` : `Terminam em <b>${brDate(a.until)}</b>.`} Pague a mensalidade (R$ 30,00 a cada 30 dias) para continuar aparecendo para os pacientes.</div></div>`
+        <div class="small">${a.ended ? `Terminaram em <b>${brDate(a.until)}</b>.` : `Terminam em <b>${brDate(a.until)}</b>.`} Pague a mensalidade (${a.monthly_cents ? money(a.monthly_cents) : 'R$ 30,00'} a cada 30 dias) para continuar aparecendo para os pacientes.</div></div>`
       : `<div class="grow"><b>${a.ended ? 'Sua assinatura terminou' : 'Sua assinatura está acabando'}</b>
         <div class="small">${a.ended ? `O plano finalizou em <b>${brDate(a.until)}</b>. Renove agora para continuar aparecendo para os pacientes.` : `O plano finaliza em <b>${brDate(a.until)}</b>. Renove para continuar aparecendo para os pacientes.`}</div></div>
       <a class="btn sm" data-renew-btn target="_blank" rel="noopener" href="${esc(supportLink(a.support, `Olá! Sou ${u.name || ''}${u.code ? ` (código ${u.code})` : ''}, ${me.role === 'clinic' ? 'da clínica' : 'profissional da'} Acolia, e quero renovar minha assinatura.`))}">Renovar</a>`;

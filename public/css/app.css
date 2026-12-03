@@ -1983,3 +1983,24 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .qa-home { display: grid; gap: 12px; }
 .qa-home h2 { margin: 0; }
 .qa-home .btn { justify-self: start; }
+
+/* Versão 3.1: secretárias */
+.sec-price { background: #eef4f1; border-radius: 12px; padding: 10px 12px; }
+.sec-list { display: grid; gap: 10px; }
+.sec-item { padding: 12px; border: 1px solid var(--line, #e3e8e6); border-radius: 14px; display: grid; gap: 8px; }
+.sec-perms { display: grid; gap: 6px; margin-top: 6px; }
+.sec-perm { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line, #e3e8e6); border-radius: 12px; background: #fff; cursor: pointer; }
+.sec-perm input { margin-top: 3px; }
+.sec-perm span { display: grid; }
+.sec-perm small { color: #6b7c77; }
+.sec-invites { display: grid; gap: 6px; background: #faf7ef; border-radius: 12px; padding: 10px 12px; }
+.sec-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+.sec-log li { display: grid; border-bottom: 1px solid var(--line, #eef1ef); padding-bottom: 6px; }
+.sec-pros { display: grid; gap: 6px; }
+.sec-pro { display: flex; gap: 10px; align-items: center; text-align: left; padding: 8px 10px; border: 1.5px solid var(--line, #e3e8e6); border-radius: 12px; background: #fff; font: inherit; color: inherit; cursor: pointer; }
+.sec-pro.on { border-color: #2e5a4f; background: #eef4f1; }
+.sec-pro span { display: grid; }
+.sec-chip { margin-left: 6px; font-size: .78rem; font-weight: 800; background: #fbefe2; color: #8a5317; padding: 5px 10px; border-radius: 99px; text-decoration: none; white-space: nowrap; }
+.sec-inv-head { padding-top: 20px; }
+.sec-inv-perms { display: grid; gap: 6px; justify-items: center; }
+.sec-inv-perms div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }

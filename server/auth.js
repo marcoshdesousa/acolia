@@ -63,7 +63,7 @@ function sessionFromCookie(cookieHeader, { allowBlocked = false } = {}) {
   // Secretária: a conta dela precisa continuar existindo (o profissional pode apagar ou trocar a senha)
   let secretary = null;
   if (s.secretary_id) {
-    secretary = db.prepare('SELECT id, login FROM secretaries WHERE id = ? AND professional_id = ?').get(s.secretary_id, s.user_id);
+    secretary = require('./secretary').sessionSecretary(s.secretary_id, s.user_id); // versão 3.1: vínculo ativo + permissões
     if (!secretary) { db.prepare('DELETE FROM sessions WHERE token = ?').run(token); return null; }
   }
   const blocked = require('./accountState').stateOf(s.role, user).blocked || null;

@@ -2258,10 +2258,10 @@ test('versão 1.1.3: secretária do profissional — login gerado, responde no l
   assert.equal(r.status, 200);
   assert.equal((await sec.get('/api/auth/me')).data.role, null, 'sessão antiga caiu');
   assert.equal((await sec.post('/api/auth/professional/login', { login, password: r.data.password })).status, 200);
-  // Apagar: sai de novo e o login deixa de existir
+  // Apagar: sai de novo. (Versão 3.1: a conta dela continua existindo, mas sem profissional para ajudar)
   assert.equal((await pro.del('/api/professional/secretary')).status, 200);
   assert.equal((await sec.get('/api/auth/me')).data.role, null);
-  assert.equal((await sec.post('/api/auth/professional/login', { login, password: r.data.password })).status, 401);
+  assert.equal((await sec.post('/api/auth/professional/login', { login, password: r.data.password })).status, 403);
 });
 
 test('início oficial: apaga contas e conteúdo uma vez só; admin e Acolia Brasil ficam; CPF fica livre', async () => {

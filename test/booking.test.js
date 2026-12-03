@@ -448,3 +448,74 @@ test('perguntas e respostas: anônima, resposta do profissional, me ajudou, cris
   assert.equal((await ana.get(`/api/qa/${qid}`)).status, 200, 'quem perguntou ainda vê');
   assert.equal((await fetch(`${base}/perguntas/${slug}`)).status, 404);
 });
+
+test('secretária: convite por link, várias, permissões, troca de profissional, registro e mensalidade', async () => {
+  const SEC = require('../server/secretary');
+  // Profissional convida (1ª grátis)
+  let r = await C.cl.post('/api/professional/secretaries/invites', { name: 'Ana Paula', perms: { chat: true, agenda: true, pacientes: false, perfil: false, financeiro: false } });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.match(r.data.url, /\/secretaria\/[\w-]+$/);
+  assert.match(r.data.whatsapp, /^https:\/\/wa\.me\/\?text=/);
+  const token = r.data.token;
+  // A página do convite abre
+  const page = await fetch(`${base}/secretaria/${token}`);
+  assert.equal(page.status, 200);
+  const sec = client();
+  r = await sec.get(`/api/secretaria/convite/${token}`);
+  assert.equal(r.data.valid, true);
+  assert.equal(r.data.professional.name, 'Clara Consultorio Reis');
+  assert.deepEqual(r.data.perms, ['Conversas', 'Agenda e consultas']);
+  // Cria a conta e já entra no painel do profissional
+  r = await sec.post(`/api/secretaria/convite/${token}`, { mode: 'new', name: 'Ana Paula Souza', login: 'ana.sec@example.com', phone: '11977776666', password: 'senha123' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  let me = (await sec.get('/api/auth/me')).data;
+  assert.equal(me.user.id, C.id);
+  assert.equal(me.secretary.name, 'Ana Paula Souza');
+  assert.equal(me.secretary.perms.pacientes, false);
+  assert.equal(me.user.code, undefined, 'não vê o código único');
+  // Convite usado não serve de novo
+  assert.equal((await client().post(`/api/secretaria/convite/${token}`, { mode: 'new', name: 'Outra Pessoa', login: 'x@example.com', phone: '11977776666', password: 'senha123' })).status, 409);
+  // Permissões: pacientes desligado; prontuário e chamadas nunca
+  assert.equal((await sec.get('/api/professional/patients')).status, 403);
+  assert.equal((await sec.get('/api/professional/records/a1')).status, 403);
+  assert.equal((await sec.get('/api/professional/secretaries')).status, 403);
+  assert.equal((await sec.get('/api/agenda/settings')).status, 200, 'agenda liberada');
+  // Faz algo na agenda → fica registrado
+  r = await sec.post('/api/agenda/blocks', { date: '2030-01-14', all_day: true });
+  assert.ok([200, 201].includes(r.status), JSON.stringify(r.data));
+  r = await C.cl.get('/api/professional/secretaries/log');
+  assert.ok(r.data.items.some((l) => /Fechou um horário/.test(l.action) && l.name === 'Ana Paula Souza'));
+  // O profissional liga "pacientes": vale na hora
+  r = await C.cl.get('/api/professional/secretaries');
+  const sid = r.data.items[0].id;
+  await C.cl.put(`/api/professional/secretaries/${sid}`, { perms: { chat: true, agenda: true, pacientes: true, perfil: false, financeiro: false } });
+  assert.equal((await sec.get('/api/professional/patients')).status, 200);
+  // Mensalidade: 1 secretária = grátis; 2 = + R$ 9,90
+  assert.equal(SEC.billing(C.id).total_extra_cents, 0);
+  r = await C.cl.post('/api/professional/secretaries/invites', { name: 'Bruno' });
+  const sec2 = client();
+  await sec2.post(`/api/secretaria/convite/${r.data.token}`, { mode: 'new', name: 'Bruno Lima Costa', login: 'bruno.sec@example.com', phone: '11966665555', password: 'senha123' });
+  assert.equal(SEC.billing(C.id).extras, 1);
+  assert.equal(SEC.billing(C.id).total_extra_cents, 990);
+  // A mesma secretária ajuda outro profissional (aceita com a conta que já tem) e troca no painel
+  const O = await mkPro('Olga Outra Dias', 'olga.outra@example.com', '11955554444', 'CRP 06/61010');
+  r = await O.cl.post('/api/professional/secretaries/invites', {});
+  r = await client().post(`/api/secretaria/convite/${r.data.token}`, { mode: 'existing', login: 'ana.sec@example.com', password: 'senha123' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  me = (await sec.get('/api/auth/me')).data;
+  assert.equal(me.secretary.pros.length, 2);
+  r = await sec.post('/api/secretaria/trocar', { professional_id: O.id });
+  assert.equal(r.status, 200);
+  assert.equal((await sec.get('/api/auth/me')).data.user.id, O.id);
+  // Login com o e-mail dela
+  const again = client();
+  r = await again.post('/api/auth/professional/login', { login: 'ana.sec@example.com', password: 'senha123' });
+  assert.equal(r.data.secretary, true);
+  // Profissional tira a secretária: ela sai na hora
+  r = await fetch(`${base}/api/professional/secretaries/${sid}`, { method: 'DELETE', headers: { Cookie: C.cl.cookie } });
+  assert.equal(r.status, 200);
+  const sec3 = client();
+  await sec3.post('/api/auth/professional/login', { login: 'ana.sec@example.com', password: 'senha123' });
+  me = (await sec3.get('/api/auth/me')).data;
+  assert.equal(me.user.id, O.id, 'continua só com a outra profissional');
+});

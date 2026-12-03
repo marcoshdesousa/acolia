@@ -8,91 +8,151 @@
   const { $, $$, esc, api, toast, confirmDialog, copyText, avatar, ICONS } = window.Acolia;
   const ic = (name, s = 18) => ICONS[name].replace('<svg', `<svg style="width:${s}px;height:${s}px"`);
 
-  // ---------- Cartão "Secretária" no Meu perfil ----------
+  // ---------- Secretárias (versão 3.1): Configurações do profissional ----------
+  const money = (c) => `R$ ${(c / 100).toFixed(2).replace('.', ',')}`;
+  const when = (t) => (t ? new Date(String(t).replace(' ', 'T') + (String(t).includes('Z') ? '' : 'Z')).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
   function card(root) {
-    let state = null; // { secretary, login?, password? }
-    const creds = (login, password) => `<div class="sec-creds">
-        <div><span class="small muted">Login</span><b data-sec-login>${esc(login)}</b></div>
-        ${password ? `<div><span class="small muted">Senha</span><b data-sec-pass>${esc(password)}</b></div>` : ''}
-      </div>`;
+    if (!root) return;
+    let d = null;
+    const permBoxes = (perms, attr) => d.perms.map((p) => `<label class="sec-perm"><input type="checkbox" ${attr}="${p.key}" ${perms[p.key] ? 'checked' : ''}><span><b>${esc(p.label)}</b><small>${esc(p.help)}</small></span></label>`).join('');
     function paint() {
-      const s = state.secretary;
-      if (!s) {
-        root.innerHTML = `<h2 style="margin:0">${ic('user', 22)} Secretária</h2>
-          <p class="small muted" style="margin:0">Crie um acesso para a sua secretária responder as mensagens, cuidar da agenda e publicar por você. <b>O login e a senha são gerados pelo sistema.</b> Ela entra no mesmo lugar que você (Entrar → Sou profissional).</p>
-          <ul class="small sec-rules">
-            <li>Responde as conversas no seu lugar (você vê tudo o que ela manda, com o selo "Secretária"; o paciente não vê diferença).</li>
-            <li>Vê e organiza as consultas e a agenda, publica no seu perfil e vê os seus pacientes.</li>
-            <li>Não entra nas chamadas de vídeo, não muda o seu perfil, a senha nem a conta, não mexe no pagamento automático nem na chave Pix e não vê o seu código único.</li>
-          </ul>
-          <button type="button" class="btn" data-sec-create>Criar secretária</button>`;
-        return;
-      }
-      const fresh = state.password;
-      root.innerHTML = `<h2 style="margin:0">${ic('user', 22)} Secretária</h2>
-        ${fresh ? `<div class="notice ok small"><b>Pronto!</b> Mande o login e a senha para a sua secretária. <b>A senha só aparece agora</b>: se perder, toque em "Gerar nova senha".</div>` : ''}
-        ${creds(s.login, fresh)}
-        <div class="row" style="gap:8px;flex-wrap:wrap">
-          ${fresh ? `<button type="button" class="btn" data-sec-copy>${ic('copy', 16)} Copiar login e senha</button>` : ''}
-          <button type="button" class="btn secondary sm" data-sec-reset>Gerar nova senha</button>
-          <button type="button" class="btn ghost sm danger-text" data-sec-del>Apagar secretária</button>
-        </div>
-        <p class="small muted" style="margin:0">${s.last_login_at ? `Último acesso: ${esc(new Date(s.last_login_at.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}.` : 'Ela ainda não entrou.'} Gerar nova senha ou apagar tira a secretária do painel na hora.</p>`;
+      const b = d.billing;
+      root.innerHTML = `<h2 style="margin:0">${ic('users', 22)} Secretárias</h2>
+        <p class="small muted" style="margin:0">Sua secretária cuida das conversas, da agenda e dos pacientes para você. Ela tem login próprio e só vê o que você liberar. <b>Nunca</b> vê o prontuário, não entra nas consultas por vídeo, não envia documentos e não mexe no pagamento.</p>
+        <div class="sec-price small"><b>A 1ª secretária é grátis.</b> Cada secretária a mais custa <b>${money(b.extra_cents)} por mês</b>, somado à sua mensalidade${b.extras ? ` (hoje: +${money(b.total_extra_cents)} por ${b.extras} a mais)` : ''}.</div>
+        <div class="sec-list">${d.items.length ? d.items.map((x, i) => `<div class="sec-item card flat" data-sec="${x.id}">
+            <div class="row between" style="gap:8px;flex-wrap:nowrap"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${avatar(x.name, null, 'sm')}<div style="min-width:0"><b>${esc(x.name)}</b>${i >= b.free ? ` <span class="badge">${money(b.extra_cents)}/mês</span>` : ' <span class="badge ok">grátis</span>'}
+              <div class="small muted">${esc(x.login || 'login antigo')}${x.phone ? ` · ${esc(Acolia.fmtPhone ? Acolia.fmtPhone(x.phone) : x.phone)}` : ''}</div>
+              <div class="small muted">${x.last_login_at ? `Último acesso: ${when(x.last_login_at)}` : 'Ainda não entrou'}</div></div></div>
+              <button type="button" class="icon-btn" data-sec-del="${x.id}" aria-label="Tirar ${esc(x.name)}" title="Tirar">${ic('trash', 18)}</button></div>
+            <details class="sec-perms-box"><summary class="small"><b>O que ${esc(x.name.split(' ')[0])} pode fazer</b></summary><div class="sec-perms">${permBoxes(x.perms, 'data-perm')}</div></details>
+          </div>`).join('') : '<p class="muted small" style="margin:0">Você ainda não tem secretária.</p>'}</div>
+        ${d.invites.length ? `<div class="sec-invites"><b class="small">Convites esperando</b>${d.invites.map((i) => `<div class="row between small" style="gap:8px"><span>${esc(i.name || 'Convite')} · vence em ${when(i.expires_at)}</span><button type="button" class="link-btn" data-inv-del="${esc(i.token)}">Cancelar convite</button></div>`).join('')}</div>` : ''}
+        <button type="button" class="btn" data-sec-invite style="width:max-content">${ic('userPlus', 18)} Convidar secretária</button>
+        <button type="button" class="btn ghost sm" data-sec-log style="width:max-content">Ver o que as secretárias fizeram</button>`;
     }
+    async function load() {
+      try { d = await api('/api/professional/secretaries'); paint(); } catch (ex) { root.innerHTML = `<p class="muted small">${esc(ex.message)}</p>`; }
+    }
+    root.addEventListener('change', async (e) => {
+      const box = e.target.closest('[data-perm]');
+      if (!box) return;
+      const item = box.closest('[data-sec]');
+      const perms = Object.fromEntries($$('[data-perm]', item).map((i) => [i.dataset.perm, i.checked]));
+      try { d = await api(`/api/professional/secretaries/${item.dataset.sec}`, { method: 'PUT', body: { perms } }); toast('Permissões salvas ✓'); } catch (ex) { toast(ex.message, 'error'); box.checked = !box.checked; }
+    });
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       try {
-        if (b.matches('[data-sec-create]')) {
-          b.disabled = true;
-          state = await api('/api/professional/secretary', { method: 'POST' });
+        if (b.matches('[data-sec-invite]')) {
+          const extra = d.items.length >= d.billing.free;
+          let name = '';
+          const perms = { ...Object.fromEntries(d.perms.map((p) => [p.key, p.key !== 'financeiro'])) };
+          const v = await window.Acolia.modal({
+            title: 'Convidar secretária',
+            html: `<p class="small" style="margin-top:0">Você gera um link e manda pelo WhatsApp. Ela abre, cria a conta dela (nome, e-mail, WhatsApp e senha) e já entra no seu painel. O link vale 7 dias.</p>
+              ${extra ? `<div class="notice warn small" style="margin:0 0 10px">Você já tem ${d.items.length} secretária(s). Esta vai custar <b>${money(d.billing.extra_cents)} por mês</b>, somado à sua mensalidade, a partir do próximo pagamento.</div>` : '<div class="notice info small" style="margin:0 0 10px">A 1ª secretária é <b>grátis</b>.</div>'}
+              <div class="field"><label>Nome dela <span class="muted small" style="font-weight:600">(opcional)</span></label><input data-inv-name maxlength="80" placeholder="Ex.: Ana Paula"></div>
+              <div class="small" style="font-weight:700;margin-bottom:4px">O que ela vai poder fazer</div>
+              <div class="sec-perms">${d.perms.map((p) => `<label class="sec-perm"><input type="checkbox" data-inv-perm="${p.key}" ${perms[p.key] ? 'checked' : ''}><span><b>${esc(p.label)}</b><small>${esc(p.help)}</small></span></label>`).join('')}</div>`,
+            onOpen: (dlg) => {
+              $('[data-inv-name]', dlg).addEventListener('input', (ev) => { name = ev.target.value; });
+              $$('[data-inv-perm]', dlg).forEach((i) => i.addEventListener('change', () => { perms[i.dataset.invPerm] = i.checked; }));
+            },
+            actions: [{ label: 'Cancelar', class: 'secondary' }, { label: 'Gerar link', value: 'ok' }],
+          });
+          if (v !== 'ok') return;
+          const r = await api('/api/professional/secretaries/invites', { method: 'POST', body: { name, perms } });
+          d = r;
           paint();
-        } else if (b.matches('[data-sec-copy]')) {
-          copyText(`Acesso de secretária na Acolia\nEntre em ${location.origin}/entrar → Sou profissional\nLogin: ${state.login}\nSenha: ${state.password}`);
-        } else if (b.matches('[data-sec-reset]')) {
-          if (!await confirmDialog('Gerar uma nova senha? A senha antiga para de funcionar e a secretária sai do painel até entrar com a nova.', { okLabel: 'Gerar nova senha' })) return;
-          state = await api('/api/professional/secretary/password', { method: 'POST' });
-          paint();
+          await window.Acolia.modal({
+            title: 'Link pronto!',
+            html: `<p class="small" style="margin-top:0">Mande para a sua secretária. Quando ela criar a conta, aparece aqui.</p>
+              <div class="link-box" style="word-break:break-all">${esc(r.url)}</div>
+              <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" href="${esc(r.whatsapp)}" target="_blank" rel="noopener">${ic('chat', 18)} Mandar pelo WhatsApp</a><button type="button" class="btn secondary" data-copy-inv>Copiar link</button></div>`,
+            onOpen: (dlg) => $('[data-copy-inv]', dlg).addEventListener('click', () => copyText(r.url)),
+            actions: [{ label: 'Fechar', class: 'secondary' }],
+          });
         } else if (b.matches('[data-sec-del]')) {
-          if (!await confirmDialog('Apagar a secretária? Ela sai do painel na hora e o login para de funcionar. As mensagens que ela mandou continuam na conversa.', { okLabel: 'Apagar', danger: true })) return;
-          state = await api('/api/professional/secretary', { method: 'DELETE' });
+          const x = d.items.find((i) => String(i.id) === b.dataset.secDel);
+          if (!await confirmDialog(`Tirar ${x.name} das suas secretárias? Ela sai do seu painel na hora. As mensagens que ela mandou continuam na conversa.`, { okLabel: 'Tirar', danger: true })) return;
+          d = await api(`/api/professional/secretaries/${x.id}`, { method: 'DELETE' });
           paint();
-          toast('Secretária apagada');
+          toast('Secretária retirada');
+        } else if (b.matches('[data-inv-del]')) {
+          d = await api(`/api/professional/secretaries/invites/${encodeURIComponent(b.dataset.invDel)}`, { method: 'DELETE' });
+          paint();
+        } else if (b.matches('[data-sec-log]')) {
+          const { items } = await api('/api/professional/secretaries/log');
+          window.Acolia.modal({
+            title: 'O que as secretárias fizeram',
+            html: items.length ? `<ul class="sec-log">${items.map((l) => `<li><b>${esc(l.name || 'Secretária')}</b> ${esc(l.action.charAt(0).toLowerCase() + l.action.slice(1))}<small class="muted">${when(l.at)}</small></li>`).join('')}</ul>` : '<p class="muted">Nada ainda.</p>',
+            actions: [{ label: 'Fechar' }],
+          });
         }
-      } catch (ex) { toast(ex.message, 'error'); b.disabled = false; }
+      } catch (ex) { toast(ex.message, 'error'); }
     });
-    api('/api/professional/secretary').then((d) => { state = d; paint(); })
-      .catch((ex) => { root.innerHTML = `<p class="muted small">${esc(ex.message)}</p>`; });
+    load();
   }
 
-  // ---------- Painel da secretária: tira o que ela não pode ----------
-  function lockPanel(me) {
+  // ---------- Painel da secretária: só o que o profissional liberou ----------
+  function lockPanel(me, sec = {}) {
+    const perms = sec.perms || {};
     $$('[data-pro-only]').forEach((el) => el.remove());
-    // (o aviso "Você está no painel como secretária" fica fixo embaixo, no lugar do aviso de consulta: js/agenda.js)
-    // Meu perfil: ela muda redes sociais, plano de saúde, localização e clínica. Nome, WhatsApp,
-    // e-mail, especialidades, "Sobre você" e valor só o profissional (o servidor também confere).
+    const hideNav = (v) => { $$(`[data-nav="${v}"]`).forEach((a) => a.remove()); $(`[data-view="${v}"]`)?.remove(); };
+    if (!perms.chat) hideNav('conversas');
+    if (!perms.financeiro) hideNav('financeiro');
+    hideNav('chamadas');
+    if (!perms.pacientes) $('[data-my-patients]')?.remove();
+    if (!perms.agenda) {
+      $('[data-agenda-card]')?.insertAdjacentHTML('beforebegin', '<div class="notice small">Você vê a agenda, mas o profissional não liberou marcar ou mudar consultas para você.</div>');
+    }
     const form = $('[data-profile-form]');
     if (form) {
-      ['name', 'phone', 'email', 'bio', 'price', 'price_presencial'].forEach((n) => { if (form[n]) { form[n].disabled = true; form[n].closest('.field')?.classList.add('sec-locked'); } });
-      $('[data-sp-picker]', form)?.closest('.field')?.classList.add('sec-locked', 'sec-locked-box');
-      $$('input[name="presencial_price"]', form).forEach((r) => { r.disabled = true; });
-      $('[data-pres-price]', form)?.classList.add('sec-locked');
-      form.insertAdjacentHTML('afterbegin', '<div class="notice small" style="margin-bottom:12px">Nome, WhatsApp, e-mail, especialidades, "Sobre você" e valores só o profissional muda. Você pode mudar as <b>redes sociais</b>, o <b>plano de saúde</b>, a <b>localização</b> e a <b>clínica</b>.</div>');
+      if (!perms.perfil) {
+        $$('input, select, textarea, button', form).forEach((el) => { el.disabled = true; });
+        form.insertAdjacentHTML('afterbegin', '<div class="notice small" style="margin-bottom:12px">O profissional não liberou mudar o perfil para você.</div>');
+      } else {
+        ['name', 'phone', 'email', 'bio', 'price', 'price_presencial'].forEach((n) => { if (form[n]) { form[n].disabled = true; form[n].closest('.field')?.classList.add('sec-locked'); } });
+        $('[data-sp-picker]', form)?.closest('.field')?.classList.add('sec-locked', 'sec-locked-box');
+        $$('input[name="presencial_price"]', form).forEach((r) => { r.disabled = true; });
+        $('[data-pres-price]', form)?.classList.add('sec-locked');
+        form.insertAdjacentHTML('afterbegin', '<div class="notice small" style="margin-bottom:12px">Nome, WhatsApp, e-mail, especialidades, "Sobre você" e valor da consulta só o profissional muda. Você pode mudar serviços, planos de saúde, endereços, currículo e redes sociais.</div>');
+      }
     }
     $('[data-slug-form]')?.remove();
     $('[data-photo-input]')?.closest('label')?.remove();
-    // Engrenagem: nada de nome, senha ou conta
+    if (!perms.perfil) $('[data-photos-card]')?.remove();
+    // Engrenagem: a conta dela (trocar de profissional, senha, sair)
     const conta = $('[data-view="conta"]');
+    const pros = sec.pros || [];
     if (conta) {
       conta.innerHTML = `<h1 style="font-size:1.5rem">Configurações</h1>
         <div class="card stack">
-          <p style="margin:0">Você está usando o painel como <b>secretária de ${esc(me.name)}</b>.</p>
-          <p class="small muted" style="margin:0">Nome, senha, dados da conta e pagamento só o profissional muda. Se precisar de uma nova senha, peça para ele gerar em Meu perfil → Secretária.</p>
+          <div class="row" style="gap:10px">${avatar(sec.name || 'Secretária', null, 'md')}<div><b>${esc(sec.name || 'Secretária')}</b><div class="small muted">${esc(sec.login || '')}</div></div></div>
+          <p style="margin:0">Você está ajudando <b>${esc(me.name)}</b>.</p>
+          ${pros.length > 1 ? `<div class="field" style="margin:0"><label>Trocar de profissional</label><div class="sec-pros">${pros.map((p) => `<button type="button" class="sec-pro ${p.id === me.id ? 'on' : ''}" data-switch="${p.id}">${avatar(p.name, p.photo, 'sm')}<span><b>${esc(p.name)}</b><small>${esc(p.profession)}</small></span></button>`).join('')}</div></div>` : ''}
+          <div class="small muted">O que você pode fazer: ${Object.entries({ chat: 'conversas', agenda: 'agenda e consultas', pacientes: 'pacientes', perfil: 'perfil', financeiro: 'financeiro' }).filter(([k]) => perms[k]).map(([, v]) => v).join(', ') || 'só ver'}.</div>
           <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn secondary" data-install>Instalar o app</button><button type="button" class="btn secondary" data-enable-push>Ativar notificações</button></div>
         </div>
-        <button class="btn secondary block" style="margin-top:16px" data-sec-logout>Sair</button>
-        <p class="small muted center" style="margin-top:16px">Acolia · versão 1.2.1</p>`;
+        <form class="card stack" data-sec-pw style="margin-top:16px"><h2 style="margin:0">Trocar a minha senha</h2>
+          <div class="field" style="margin:0"><label>Senha atual</label><input type="password" name="current" autocomplete="current-password" required></div>
+          <div class="field" style="margin:0"><label>Senha nova</label><input type="password" name="password" minlength="6" autocomplete="new-password" required></div>
+          <button class="btn" type="submit">Salvar senha</button></form>
+        <button class="btn secondary block" style="margin-top:16px" data-sec-logout>Sair</button>`;
       $('[data-sec-logout]', conta).addEventListener('click', () => window.Acolia.logout('/entrar#profissional'));
+      $$('[data-switch]', conta).forEach((b) => b.addEventListener('click', async () => {
+        if (Number(b.dataset.switch) === me.id) return;
+        try { await api('/api/secretaria/trocar', { method: 'POST', body: { professional_id: Number(b.dataset.switch) } }); location.href = '/painel'; } catch (ex) { toast(ex.message, 'error'); }
+      }));
+      window.Acolia.handleForm($('[data-sec-pw]', conta), async (dd, f) => { await api('/api/secretaria/senha', { method: 'POST', body: dd }); f.reset(); toast('Senha trocada ✓'); });
+    }
+    // No topo: de quem ela é secretária (e trocar)
+    // O selo "Profissional" vira "Secretária · Helena" (toca para trocar de profissional)
+    const badge = document.querySelector('.topbar .brand .badge');
+    if (badge && !$('[data-sec-chip]')) {
+      badge.outerHTML = `<a class="sec-chip" data-sec-chip href="#conta" title="Trocar de profissional">Secretária · ${esc(me.name.split(' ')[0])}${pros.length > 1 ? ' ▾' : ''}</a>`;
     }
   }
 

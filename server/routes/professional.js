@@ -40,20 +40,31 @@ router.post('/reviews/:id/reply', (req, res) => {
 router.post('/reviews/:id/report', (req, res) => res.json(require('../reviews').report(req.auth.user.id, req.params.id)));
 router.get('/stats', (req, res) => res.json(require('../stats').summary(req.auth.user.id, req.query.days)));
 
-// ---------- Secretária (versão 1.1.3): uma por profissional; login e senha gerados pelo sistema ----------
+// ---------- Secretárias (versão 3.1): convite por link, várias, permissões e registro ----------
 const SEC = require('../secretary');
-router.get('/secretary', (req, res) => res.json({ secretary: SEC.ofPro(req.auth.user.id) }));
+router.get('/secretaries', (req, res) => res.json(SEC.listFor(req.auth.user.id)));
+router.post('/secretaries/invites', (req, res) => {
+  const token = SEC.createInvite(req.auth.user.id, { name: req.body.name, perms: req.body.perms });
+  const url = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}/secretaria/${token}`;
+  const text = `Olá${req.body.name ? `, ${U.cleanText(req.body.name, 60).split(' ')[0]}` : ''}! Quero que você seja minha secretária na Acolia. Toque no link para criar a sua conta (vale por 7 dias): ${url}`;
+  res.status(201).json({ token, url, whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`, text, ...SEC.listFor(req.auth.user.id) });
+});
+router.delete('/secretaries/invites/:token', (req, res) => { SEC.dropInvite(req.auth.user.id, req.params.token); res.json(SEC.listFor(req.auth.user.id)); });
+router.put('/secretaries/:id', (req, res) => { SEC.setPerms(req.auth.user.id, req.params.id, req.body.perms); res.json(SEC.listFor(req.auth.user.id)); });
+router.delete('/secretaries/:id', (req, res) => { SEC.unlink(req.auth.user.id, req.params.id); res.json(SEC.listFor(req.auth.user.id)); });
+router.get('/secretaries/log', (req, res) => res.json({ items: SEC.logFor(req.auth.user.id, req.query.limit) }));
+// A rota antiga (uma secretária com login gerado) saiu: agora é por convite.
+// (SECRETARY_SIGNUP=1: só nos testes automáticos antigos)
+const legacyOn = () => process.env.SECRETARY_SIGNUP === '1';
+const gone = () => new U.HttpError(410, 'Agora a secretária entra por convite: em Configurações → Secretárias, toque em "Convidar secretária".');
+router.get('/secretary', (req, res) => { if (!legacyOn()) throw gone(); res.json({ secretary: SEC.legacyOf(req.auth.user.id) }); });
 router.post('/secretary', (req, res) => {
-  // Versão 2.5: a secretária saiu da Acolia (ninguém cria mais; SECRETARY_SIGNUP=1 só nos testes antigos)
-  if (process.env.SECRETARY_SIGNUP !== '1') throw new U.HttpError(410, 'A secretária não está mais disponível na Acolia.');
-  const creds = SEC.create(req.auth.user.id);
-  res.status(201).json({ secretary: SEC.ofPro(req.auth.user.id), ...creds });
+  if (!legacyOn()) throw gone();
+  const creds = SEC.legacyCreate(req.auth.user.id);
+  res.status(201).json({ secretary: SEC.legacyOf(req.auth.user.id), ...creds });
 });
-router.post('/secretary/password', (req, res) => {
-  const creds = SEC.resetPassword(req.auth.user.id);
-  res.json({ secretary: SEC.ofPro(req.auth.user.id), ...creds });
-});
-router.delete('/secretary', (req, res) => { SEC.remove(req.auth.user.id); res.json({ secretary: null }); });
+router.post('/secretary/password', (req, res) => { if (!legacyOn()) throw gone(); res.json({ secretary: SEC.legacyOf(req.auth.user.id), ...SEC.legacyReset(req.auth.user.id) }); });
+router.delete('/secretary', (req, res) => { if (!legacyOn()) throw gone(); SEC.remove(req.auth.user.id); res.json({ secretary: null }); });
 
 // ---------- Mensagens prontas (até 10): no chat, o "+" ao lado do campo de digitar coloca a mensagem inteira ----------
 const QUICK_MAX = 10;

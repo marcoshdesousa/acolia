@@ -238,17 +238,20 @@ router.post('/professional/login', (req, res) => {
   const key = `pro:${req.ip}:${login.toLowerCase()}`;
   A.checkLoginRate(key);
   // Secretária (versão 1.1.3): entra no mesmo lugar, com o login e a senha que o profissional gerou
-  const sec = require('../secretary').byLogin(login);
+  // Versão 3.1: a secretária entra com o e-mail dela (ou o login antigo) e cai no último profissional que ajudou
+  const SEC = require('../secretary');
+  const sec = SEC.personByLogin(login);
   if (sec) {
     if (!U.verifyPassword(req.body.password || '', sec.password_hash)) {
       A.registerLoginFailure(key);
       throw new HttpError(401, 'Código, CPF, e-mail ou senha incorretos.');
     }
-    const owner = db.prepare('SELECT status FROM professionals WHERE id = ?').get(sec.professional_id);
-    if (!owner || !['aprovado', 'restrito', 'bloqueado'].includes(owner.status)) throw new HttpError(403, 'A conta do profissional desta secretária não está ativa.');
+    const pros = SEC.prosOf(sec.id);
+    if (!pros.length) throw new HttpError(403, 'Você não está ajudando nenhum profissional agora. Peça um convite novo ao profissional.');
     A.clearLoginFailures(key);
-    db.prepare("UPDATE secretaries SET last_login_at = datetime('now') WHERE id = ?").run(sec.id);
-    A.createSession(res, 'professional', sec.professional_id, sec.id);
+    db.prepare("UPDATE sec_people SET last_login_at = datetime('now') WHERE id = ?").run(sec.id);
+    SEC.touch(sec.id, pros[0].id);
+    A.createSession(res, 'professional', pros[0].id, sec.id);
     return res.json({ ok: true, secretary: true });
   }
   // Pelo código: a conta certa. Pelo e-mail: a mesma pessoa pode ter uma conta em cada portal (o e-mail dos
@@ -397,9 +400,14 @@ router.get('/me', (req, res) => {
       const acc = { ...require('../accountState').stateOf(role, { ...user, must_change_password: 0 }), support: account.support };
       const u = ownProfessional(user);
       delete u.code; delete u.pix_key;
-      return res.json({ role, user: u, account: acc, secretary: { login: req.auth.secretary.login } });
+      const S = req.auth.secretary;
+      return res.json({ role, user: u, account: acc, secretary: { id: S.id, name: S.name, login: S.login, perms: S.perms,
+        pros: require('../secretary').prosOf(S.id).map((p) => ({ id: p.id, name: p.name, photo: p.photo, profession: p.profession })) } });
     }
-    return res.json({ role, user: ownProfessional(user), account });
+    // Versão 3.1: quanto é a mensalidade (plano + R$ 9,90 por secretária a mais)
+    const PP = require('../platformPay');
+    const monthly = (PP.PRICES[user.plan] || PP.PRICES['mensal-30']) + require('../secretary').billing(user.id).total_extra_cents;
+    return res.json({ role, user: ownProfessional(user), account: { ...account, monthly_cents: monthly } });
   }
   return res.json({ role, user: ownPatient(user), account });
 });

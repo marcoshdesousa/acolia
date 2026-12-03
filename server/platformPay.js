@@ -120,14 +120,17 @@ const QR = (code) => require('qrcode').toDataURL(code, { margin: 1, width: 360 }
 
 async function create({ role, userId, kind, plan, payer, withToken = false }) {
   if (!configured()) throw new U.HttpError(503, 'O pagamento pelo Pix ainda não está disponível.');
-  const amountCents = PRICES[plan];
+  let amountCents = PRICES[plan];
   if (!amountCents) throw new U.HttpError(400, 'Plano inválido.');
+  // Versão 3.1: cada secretária além da 1ª (grátis) soma R$ 9,90 na mensalidade do profissional
+  if (role === 'professional') amountCents += require('./secretary').billing(userId).total_extra_cents;
   // Já tem um Pix esperando (de menos de 12 h)? Reaproveita, em vez de gerar outro
-  const open = db.prepare("SELECT * FROM platform_payments WHERE role = ? AND user_id = ? AND kind = ? AND status = 'pendente' AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(role, userId, kind);
+  const open = db.prepare("SELECT * FROM platform_payments WHERE role = ? AND user_id = ? AND kind = ? AND amount_cents = ? AND status = 'pendente' AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(role, userId, kind, amountCents);
   let p = open;
   let secret = null;
   if (!p) {
-    const description = `Acolia - ${kind === 'cadastro' ? 'Cadastro' : 'Mensalidade'} ${role === 'clinic' ? 'da clínica' : 'do profissional'} (${DAYS} dias)`;
+    const sec = role === 'professional' ? require('./secretary').billing(userId).extras : 0;
+    const description = `Acolia - ${kind === 'cadastro' ? 'Cadastro' : 'Mensalidade'} ${role === 'clinic' ? 'da clínica' : 'do profissional'}${sec ? ` + ${sec} secretária(s)` : ''} (${DAYS} dias)`;
     const c = await providerCreate({ amountCents, description, payer, webhookUrl: fake() ? null : `${siteUrl()}/api/plataforma/pagamento/webhook` });
     const info = db.prepare('INSERT INTO platform_payments (role, user_id, kind, plan, amount_cents, identifier, pix_code) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(role, userId, kind, plan, amountCents, c.identifier, c.pix_code);

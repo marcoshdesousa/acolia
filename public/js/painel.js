@@ -212,7 +212,7 @@
     renderPlans();
     renderServices(me.services || []);
     renderAddrs(me.extra_addresses || []);
-    $('[data-accepts-messages]').checked = me.accepts_messages !== false;
+    const am = $('[data-accepts-messages]'); if (am) am.checked = me.accepts_messages !== false;
     form.clinic_name.value = me.clinic_name;
     form.clinic_address.value = me.clinic_address;
     form.maps_url.value = me.maps_url || '';
@@ -223,8 +223,9 @@
   }
   fillProfile();
   // Secretária (só o profissional cria; fica logo depois da Localização)
-  // Versão 2.5: a secretária saiu (ninguém cria mais)
+  // Versão 3.1: secretárias por convite (Configurações)
   $('[data-secretary-card]')?.remove();
+  if (!isSec) window.AcoliaSecretary?.card($('[data-secretaries-card]'));
   // Mensagens prontas (até 10), usadas no chat pelo "+"
   window.AcoliaQuick?.editor($('[data-quick-card]'));
   bindUfCity(form.state, form.city);
@@ -371,6 +372,7 @@
     return qs.toString();
   };
   async function loadMyPatients() {
+    if (!$('[data-pat-list]')) return; // secretária sem a permissão "Pacientes"
     const filtered = !!patQuery();
     const { items, totals, period } = await api(`/api/professional/patients?${patQuery()}`);
     patItems = items;
@@ -413,7 +415,7 @@
     return qs.toString();
   };
   async function loadFinance() {
-    if (!$('[data-finance]') || isSec) return;
+    if (!$('[data-finance]') || (isSec && !auth.secretary?.perms?.financeiro)) return;
     const d = await api(`/api/professional/finance?${finQuery()}`);
     finYm = d.ym;
     const ranged = !!($('[data-fin-from]').value || $('[data-fin-to]').value);
@@ -432,7 +434,7 @@
       <td><button type="button" class="icon-btn" data-fin-del="${esc(e.key)}" aria-label="Tirar este valor" title="Tirar da lista">${ICONS.trash}</button></td></tr>`).join('')
       : '<tr><td colspan="6" class="muted center">Nenhum valor neste período.</td></tr>';
   }
-  if ($('[data-finance]') && !isSec) {
+  if ($('[data-finance]') && (!isSec || auth.secretary?.perms?.financeiro)) {
     const reloadFin = () => { clearTimeout(finTimer); finTimer = setTimeout(() => loadFinance().catch((e) => toast(e.message, 'error')), 250); };
     const shift = (n) => { const [y, m] = finYm.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); finYm = d.toISOString().slice(0, 7); $('[data-fin-from]').value = ''; $('[data-fin-to]').value = ''; reloadFin(); };
     // PDF com o mesmo filtro da tela (mês, período e busca)
@@ -655,7 +657,8 @@
       } catch (ex) { toast(ex.message, 'error'); }
     });
   }
-  const chat = AcoliaChat.mount($('[data-chat]'), {
+  // Secretária sem a permissão "Conversas": o chat não carrega
+  const chat = isSec && !auth.secretary?.perms?.chat ? { current: null, open() {}, close() {}, openSupport() {} } : AcoliaChat.mount($('[data-chat]'), {
     secretary: isSec, // secretária: sem documentos
     role: 'professional', me: () => me, socket, onUnreadChange: setUnread,
     onNavigate: (id) => { const h = id ? `#conversas/${id}` : '#conversas'; if (location.hash.startsWith('#conversas') && location.hash !== h) history.replaceState(null, '', h); },
@@ -682,7 +685,8 @@
   let calFeedMounted = false; // Google Agenda (versão 2.8)
   function route() {
     const [view, arg] = (location.hash.slice(1) || 'atendimento').split('/');
-    const views = ['profissionais', 'verpro', 'conversas', 'atendimento', 'perfil', 'conta', ...(isSec ? [] : ['chamadas', 'financeiro'])];
+    const sp = auth.secretary?.perms || {};
+    const views = ['profissionais', 'verpro', ...(isSec && !sp.chat ? [] : ['conversas']), 'atendimento', 'perfil', 'conta', ...(isSec ? (sp.financeiro ? ['financeiro'] : []) : ['chamadas', 'financeiro'])];
     const v = views.includes(view) ? view : 'atendimento';
     $$('[data-view]').forEach((s) => s.classList.toggle('hidden', s.dataset.view !== v));
     $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (v === 'verpro' ? 'profissionais' : v)));
@@ -714,7 +718,7 @@
   }
   window.addEventListener('hashchange', route);
   renderMe();
-  if (isSec) AcoliaSecretary.lockPanel(me);
+  if (isSec) AcoliaSecretary.lockPanel(me, auth.secretary);
   if (unpaid) Acolia.lockUnpaid(auth, $('.panel-main'));
   route();
 })();
