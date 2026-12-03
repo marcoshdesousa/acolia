@@ -112,6 +112,8 @@ function publicProfessional(p, { loggedIn = false, favorite = false, viewerTest 
     // Marca pelo app (calendário) só quem tem recebimento automático; sem ele, combina pela conversa
     // Versão 2.6: online pelo app só com recebimento automático; presencial marca e paga no consultório
     ...(({ online, presencial }) => ({ books_online: online, books_presencial: presencial }))(require('./booking').bookable(p)),
+    // Versão 3.2: clínicas em que atende
+    clinics: (() => { try { return require('./clinicTeam').clinicsOfPro(p.id).map((c) => ({ name: c.name, slug: c.slug, logo: c.logo })); } catch { return []; } })(),
     // Conta de teste vista por conta real: só o dia para o cartão da vitrine (marcar continua só para o Paciente Teste)
     next_hint: p.is_test && !viewerTest ? (({ date, label } = {}) => (date ? { date, label } : null))(require('./agenda').nextAvailable(p) || undefined) : null,
   };

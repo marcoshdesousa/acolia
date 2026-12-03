@@ -137,7 +137,9 @@ function publicClinic(c, { loggedIn = false, viewer = null, full = false } = {})
       author_id: authorId, is_self: mineSelf,
       ...require('./serialize').postsForProfile(authorId, loggedIn),
       following: viewer && !mineSelf ? !!db.prepare('SELECT 1 FROM follows WHERE follower_role = ? AND follower_id = ? AND professional_id = ?').get(viewer.role, viewer.id, authorId) : false,
-      professionals: membersOf(c.id),
+      // Versão 3.2: cada profissional com a nota; e a nota da clínica (média de todos)
+      professionals: membersOf(c.id).map((p) => ({ ...p, rating: require('./ratings').summary(p.id) })),
+      clinic_rating: require('./clinicTeam').clinicRating(c.id),
       viewer_role: loggedIn ? viewer?.role : undefined,
     };
   }

@@ -52,6 +52,12 @@ router.post('/secretaries/invites', (req, res) => {
 router.delete('/secretaries/invites/:token', (req, res) => { SEC.dropInvite(req.auth.user.id, req.params.token); res.json(SEC.listFor(req.auth.user.id)); });
 router.put('/secretaries/:id', (req, res) => { SEC.setPerms(req.auth.user.id, req.params.id, req.body.perms); res.json(SEC.listFor(req.auth.user.id)); });
 router.delete('/secretaries/:id', (req, res) => { SEC.unlink(req.auth.user.id, req.params.id); res.json(SEC.listFor(req.auth.user.id)); });
+router.get('/clinics', (req, res) => res.json({ items: require('../clinicTeam').clinicsOfPro(req.auth.user.id) }));
+router.delete('/clinics/:id', (req, res) => {
+  if (req.auth.secretary) throw new U.HttpError(403, 'Só o profissional sai da clínica.');
+  require('../clinicTeam').leave(req.params.id, req.auth.user.id);
+  res.json({ items: require('../clinicTeam').clinicsOfPro(req.auth.user.id) });
+});
 router.get('/secretaries/log', (req, res) => res.json({ items: SEC.logFor(req.auth.user.id, req.query.limit) }));
 // A rota antiga (uma secretária com login gerado) saiu: agora é por convite.
 // (SECRETARY_SIGNUP=1: só nos testes automáticos antigos)

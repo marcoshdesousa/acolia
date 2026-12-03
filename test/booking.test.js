@@ -519,3 +519,86 @@ test('secretária: convite por link, várias, permissões, troca de profissional
   me = (await sec3.get('/api/auth/me')).data;
   assert.equal(me.user.id, O.id, 'continua só com a outra profissional');
 });
+
+test('clínicas (3.2): convida profissional e recepção pelo link, agenda e financeiro da clínica, sair da clínica', async () => {
+  const { db } = require('../server/db');
+  const U = require('../server/util');
+  const del = (cl, url) => fetch(base + url, { method: 'DELETE', headers: { Cookie: cl.cookie } }).then(async (r) => ({ status: r.status, data: await r.json().catch(() => null) }));
+  db.prepare(`INSERT INTO clinics (code, password_hash, status, name, doc_type, doc, email, phone, state, city, city_norm, address, slug, subscription_until)
+    VALUES ('CTESTE32', ?, 'aprovado', 'Clínica Equipe', 'cnpj', '11222333000181', 'equipe@example.com', '1133334444', 'SP', 'Campinas', 'campinas', 'Rua Equipe, 1', 'clinica-equipe', '2099-01-01')`).run(U.hashPassword('senha123'));
+  const cli = client();
+  let r = await cli.post('/api/auth/clinic/login', { login: 'CTESTE32', password: 'senha123' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  // Recepção convidada antes de ter profissionais: conta criada, espera
+  r = await cli.post('/api/clinic/staff/invites', { name: 'Rita', perms: { chat: true, agenda: true, pacientes: true, perfil: false, financeiro: false } });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.match(r.data.url, /\/secretaria\/[\w-]+$/);
+  assert.match(r.data.whatsapp, /^https:\/\/wa\.me\/\?text=/);
+  const rec = client();
+  const inv = await rec.get(`/api/secretaria/convite/${r.data.token}`);
+  assert.equal(inv.data.kind, 'clinic');
+  assert.equal(inv.data.clinic.name, 'Clínica Equipe');
+  r = await rec.post(`/api/secretaria/convite/${r.data.token}`, { mode: 'new', name: 'Rita Recepção Lima', login: 'rita.rec@example.com', phone: '11977771111', password: 'senha123' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.waiting, true);
+  // Profissional aceita o convite da clínica
+  const P = await mkPro('Paulo Clinica Reis', 'paulo.clinica@example.com', '11933335555', 'CRP 06/61050');
+  r = await cli.post('/api/clinic/invites', { name: 'Paulo' });
+  assert.equal(r.status, 201);
+  assert.match(r.data.url, /\/clinica\/convite\/[\w-]+$/);
+  const tok = r.data.token;
+  assert.equal((await fetch(`${base}/clinica/convite/${tok}`)).status, 200, 'página do convite');
+  assert.equal((await client().post(`/api/clinica/convite/${tok}`)).status, 401, 'precisa entrar');
+  assert.equal((await P.cl.get(`/api/clinica/convite/${tok}`)).data.me.name, 'Paulo Clinica Reis');
+  r = await P.cl.post(`/api/clinica/convite/${tok}`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await P.cl.post(`/api/clinica/convite/${tok}`)).status >= 400, true, 'convite só uma vez');
+  r = await cli.get('/api/clinic/team');
+  assert.equal(r.data.members.length, 1);
+  assert.equal(r.data.staff.length, 1);
+  // A recepção agora está na agenda do Paulo (sem custo para ele)
+  r = await P.cl.get('/api/professional/secretaries');
+  const it = r.data.items.find((x) => x.clinic === 'Clínica Equipe');
+  assert.ok(it, JSON.stringify(r.data.items));
+  assert.equal(r.data.billing.total_extra_cents, 0, 'recepção da clínica não entra na mensalidade');
+  assert.equal(r.data.billing.count, 0);
+  r = await rec.post('/api/auth/professional/login', { login: 'rita.rec@example.com', password: 'senha123' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  let me = (await rec.get('/api/auth/me')).data;
+  assert.equal(me.user.id, P.id);
+  assert.equal(me.secretary.name, 'Rita Recepção Lima');
+  // Perfil e página da clínica
+  assert.deepEqual((await client().get(`/api/professionals/${P.id}`)).data.clinics?.map((c) => c.name), ['Clínica Equipe']);
+  r = await client().get('/api/clinics/clinica-equipe');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.professionals.map((p) => p.id), [P.id]);
+  assert.equal((await P.cl.get('/api/professional/clinics')).data.items[0].name, 'Clínica Equipe');
+  // Agenda e financeiro da clínica
+  r = await cli.get('/api/clinic/agenda?from=2030-01-07&days=7');
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(Array.isArray(r.data.items));
+  assert.equal(r.data.members[0].id, P.id);
+  r = await cli.get('/api/clinic/finance?ym=2030-01');
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.items[0].id, P.id);
+  assert.ok('recebido_cents' in r.data.totals);
+  // Permissões da recepção mudam pela clínica
+  const sid = (await cli.get('/api/clinic/team')).data.staff[0].id;
+  r = await cli.put(`/api/clinic/staff/${sid}`, { perms: { chat: false, agenda: true, pacientes: false, perfil: false, financeiro: false } });
+  assert.equal(r.status, 200);
+  me = (await rec.get('/api/auth/me')).data;
+  assert.equal(me.secretary.perms.chat, false);
+  // Outra clínica não mexe nesta; profissional e paciente não entram no painel da clínica
+  assert.ok([401, 403].includes((await P.cl.get('/api/clinic/team')).status));
+  // Paulo sai da clínica: some da página e a recepção perde o acesso
+  r = await del(P.cl, `/api/professional/clinics/${db.prepare("SELECT id FROM clinics WHERE code = 'CTESTE32'").get().id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await client().get('/api/clinics/clinica-equipe')).data.professionals.length, 0);
+  assert.equal((await P.cl.get('/api/professional/secretaries')).data.items.some((x) => x.clinic), false);
+  r = await rec.get('/api/auth/me');
+  assert.notEqual(r.data?.user?.id, P.id, 'recepção sem acesso');
+  // Clínica tira a recepcionista
+  r = await del(cli, `/api/clinic/staff/${sid}`);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.staff.length, 0);
+});

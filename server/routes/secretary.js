@@ -10,6 +10,9 @@ const router = express.Router();
 
 // Ver o convite (quem convidou e o que ela vai poder fazer)
 router.get('/convite/:token', (req, res) => {
+  // Recepção da clínica (versão 3.2)
+  const st = require('../clinicTeam').staffInviteInfo(req.params.token);
+  if (st) { const { row, ...o } = st; return res.json({ ...o, kind: 'clinic', expires_at: row.expires_at }); }
   const i = SEC.inviteInfo(req.params.token);
   if (!i) throw new U.HttpError(404, 'Convite não encontrado. Peça um link novo ao profissional.');
   const { row, ...out } = i;
@@ -20,7 +23,20 @@ router.post('/convite/:token', (req, res) => {
   const key = `sec-invite:${req.ip}`;
   A.checkLoginRate(key);
   let r;
-  try { r = SEC.accept(req.params.token, req.body || {}); } catch (e) { if (e.status === 401) A.registerLoginFailure(key); throw e; }
+  try {
+    const T = require('../clinicTeam');
+    if (T.staffInviteInfo(req.params.token)) {
+      // Recepção da clínica: liga à agenda de todos os profissionais da clínica
+      const st = T.acceptStaffInvite(req.params.token, req.body || {});
+      A.clearLoginFailures(key);
+      if (!st.firstPro) return res.json({ ok: true, waiting: true });
+      db.prepare("UPDATE sec_people SET last_login_at = datetime('now') WHERE id = ?").run(st.person.id);
+      SEC.touch(st.person.id, st.firstPro);
+      A.createSession(res, 'professional', st.firstPro, st.person.id);
+      return res.json({ ok: true });
+    }
+    r = SEC.accept(req.params.token, req.body || {});
+  } catch (e) { if (e.status === 401) A.registerLoginFailure(key); throw e; }
   A.clearLoginFailures(key);
   db.prepare("UPDATE sec_people SET last_login_at = datetime('now') WHERE id = ?").run(r.person.id);
   SEC.touch(r.person.id, r.professionalId);

@@ -278,6 +278,7 @@
               ${p.session_minutes ? `<span class="badge">${ic('clock', 15)} Sessão de ${duration(p.session_minutes)}</span>` : ''}
               ${p.locked && p.has_session_minutes ? `<a class="lock-link" href="${signup}">${ic('clock', 15)} Duração: crie conta para ver</a>` : ''}</div>
             ${window.Acolia.socialLinks(p.social)}
+            ${(p.clinics || []).length ? `<div class="pv-clinics">${p.clinics.map((c) => `<a class="pv-clinic" href="/${esc(c.slug)}">${c.logo ? `<img src="${esc(c.logo)}" alt="">` : `<i>${esc(c.name[0])}</i>`}Atende na ${esc(c.name)}</a>`).join('')}</div>` : ''}
             ${nx ? `<button type="button" class="next-chip" data-next-go>${ic('calendar', 16)} Dia disponível: <b>${esc(nx.label)}</b></button>` : ''}
             ${specialties.length ? `<div class="meta row" style="gap:6px;margin-top:10px">${window.AcoliaSpecialties ? AcoliaSpecialties.badges(p) : specialties.slice(0, 2).map((s) => `<span class="badge">${esc(s)}</span>`).join('')}</div>` : ''}
           </div>

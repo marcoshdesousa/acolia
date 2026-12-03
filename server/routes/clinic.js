@@ -13,6 +13,54 @@ const me = (req) => db.prepare('SELECT * FROM clinics WHERE id = ?').get(req.aut
 
 router.get('/me', (req, res) => res.json(C.ownClinic(me(req))));
 
+// ---------- Versão 3.2: profissionais, recepção, agenda e financeiro da clínica ----------
+const T = require('../clinicTeam');
+const SEC = require('../secretary');
+const origin = (req) => `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+const visibleOrThrow = (req) => {
+  const c = me(req);
+  if (c.status !== 'aprovado') throw new U.HttpError(403, 'A clínica precisa estar liberada para convidar.');
+  return c;
+};
+function team(req) {
+  const cid = req.auth.user.id;
+  const members = T.activeMembers(cid).map((p) => ({ id: p.id, name: p.name, photo: p.photo, profession: p.profession, registry: p.registry, slug: p.slug,
+    rating: require('../ratings').summary(p.id), visible: require('../serialize').isVisible(p) }));
+  const invites = db.prepare("SELECT token, name, created_at, expires_at FROM clinic_invites WHERE clinic_id = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC").all(cid);
+  const staff = T.activeStaff(cid).map((s) => ({ id: s.secretary_id, name: s.name, login: s.login, phone: s.phone, last_login_at: s.last_login_at, perms: SEC.cleanPerms(s.perms) }));
+  const staffInvites = db.prepare("SELECT token, name, created_at, expires_at FROM sec_invites WHERE clinic_id = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC").all(cid);
+  return { members, invites, staff, staff_invites: staffInvites, perms: Object.entries(SEC.PERMS).map(([key, [label, help]]) => ({ key, label, help })), rating: T.clinicRating(cid) };
+}
+router.get('/team', (req, res) => res.json(team(req)));
+router.post('/invites', (req, res) => {
+  const c = visibleOrThrow(req);
+  const token = T.createProInvite(c.id, req.body.name);
+  const url = `${origin(req)}/clinica/convite/${token}`;
+  const text = `Olá${req.body.name ? `, ${U.cleanText(req.body.name, 60).split(' ')[0]}` : ''}! A ${c.name} convida você para fazer parte da clínica na Acolia. Toque no link, entre com a sua conta de profissional e aceite (vale por 14 dias): ${url}`;
+  res.status(201).json({ token, url, whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`, ...team(req) });
+});
+router.delete('/invites/:token', (req, res) => { db.prepare('DELETE FROM clinic_invites WHERE token = ? AND clinic_id = ? AND used_at IS NULL').run(req.params.token, req.auth.user.id); res.json(team(req)); });
+router.delete('/members/:proId', (req, res) => { T.leave(req.auth.user.id, req.params.proId); res.json(team(req)); });
+router.post('/staff/invites', (req, res) => {
+  const c = visibleOrThrow(req);
+  const token = T.createStaffInvite(c.id, { name: req.body.name, perms: req.body.perms });
+  const url = `${origin(req)}/secretaria/${token}`;
+  const text = `Olá${req.body.name ? `, ${U.cleanText(req.body.name, 60).split(' ')[0]}` : ''}! Quero que você faça parte da recepção da ${c.name} na Acolia. Toque no link para criar a sua conta (vale por 7 dias): ${url}`;
+  res.status(201).json({ token, url, whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`, ...team(req) });
+});
+router.delete('/staff/invites/:token', (req, res) => { db.prepare('DELETE FROM sec_invites WHERE token = ? AND clinic_id = ? AND used_at IS NULL').run(req.params.token, req.auth.user.id); res.json(team(req)); });
+router.put('/staff/:id', (req, res) => { T.setStaffPerms(req.auth.user.id, req.params.id, req.body.perms); res.json(team(req)); });
+router.delete('/staff/:id', (req, res) => { T.removeStaff(req.auth.user.id, req.params.id); res.json(team(req)); });
+router.get('/agenda', (req, res) => {
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '') ? req.query.from : require('../agenda').localDate(Date.now());
+  const days = [1, 7].includes(Number(req.query.days)) ? Number(req.query.days) : 1;
+  res.json(T.agenda(req.auth.user.id, from, days));
+});
+router.get('/finance', (req, res) => {
+  const ym = /^\d{4}-\d{2}$/.test(req.query.ym || '') ? req.query.ym : require('../agenda').localDate(Date.now()).slice(0, 7);
+  res.json(T.finance(req.auth.user.id, ym));
+});
+
 router.put('/profile', async (req, res) => {
   const cur = me(req);
   const b = req.body || {};

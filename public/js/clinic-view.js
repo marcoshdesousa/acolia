@@ -19,7 +19,7 @@
     if (!list.length) return '';
     return `<div class="card flat stack" style="margin-top:16px"><h3 style="margin:0">Profissionais que trabalham na clínica</h3>
       <div class="clinic-list">${list.map((p) => `<a class="card clinic-item" href="${esc(proHref(p))}" data-cv-pro="${p.id}">
-        ${avatar(p.name, p.photo, 'md')}<span class="grow"><b>${esc(p.name)}</b><small class="muted">${esc(p.profession)}${p.registry ? ` · ${esc(p.registry)}` : ''}</small></span><span class="muted" aria-hidden="true">›</span></a>`).join('')}</div></div>`;
+        ${avatar(p.name, p.photo, 'md')}<span class="grow"><b>${esc(p.name)}</b><small class="muted">${esc(p.profession)}${p.registry ? ` · ${esc(p.registry)}` : ''}</small>${p.rating ? `<small>${window.Acolia.ratingHtml(p.rating, { short: true })}</small>` : ''}</span><span class="btn sm" style="flex:none">Ver perfil e agendar</span></a>`).join('')}</div></div>`;
   }
 
   function render(c, { actions = '', next = '' } = {}) {
@@ -37,6 +37,7 @@
           ${logoOf(c)}
           <div class="grow" style="min-width:220px">
             <h1 style="font-size:1.6rem;margin-bottom:4px">${esc(c.name)}</h1>
+            ${c.clinic_rating ? `<div style="margin-bottom:4px">${window.Acolia.ratingHtml(c.clinic_rating)}</div>` : ''}
 
             <div class="muted" style="font-weight:700">${IC.hospital.replace('<svg', '<svg style="width:16px;height:16px;vertical-align:-3px"')} Clínica · ${esc(c.city)} - ${esc(c.state)}</div>
             ${window.Acolia.socialLinks(c.social)}

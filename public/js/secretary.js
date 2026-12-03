@@ -21,7 +21,7 @@
         <p class="small muted" style="margin:0">Sua secretária cuida das conversas, da agenda e dos pacientes para você. Ela tem login próprio e só vê o que você liberar. <b>Nunca</b> vê o prontuário, não entra nas consultas por vídeo, não envia documentos e não mexe no pagamento.</p>
         <div class="sec-price small"><b>A 1ª secretária é grátis.</b> Cada secretária a mais custa <b>${money(b.extra_cents)} por mês</b>, somado à sua mensalidade${b.extras ? ` (hoje: +${money(b.total_extra_cents)} por ${b.extras} a mais)` : ''}.</div>
         <div class="sec-list">${d.items.length ? d.items.map((x, i) => `<div class="sec-item card flat" data-sec="${x.id}">
-            <div class="row between" style="gap:8px;flex-wrap:nowrap"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${avatar(x.name, null, 'sm')}<div style="min-width:0"><b>${esc(x.name)}</b>${i >= b.free ? ` <span class="badge">${money(b.extra_cents)}/mês</span>` : ' <span class="badge ok">grátis</span>'}
+            <div class="row between" style="gap:8px;flex-wrap:nowrap"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${avatar(x.name, null, 'sm')}<div style="min-width:0"><b>${esc(x.name)}</b>${x.clinic ? ` <span class="badge">recepção da ${esc(x.clinic)}</span>` : (d.items.filter((y) => !y.clinic).indexOf(x) >= b.free ? ` <span class="badge">${money(b.extra_cents)}/mês</span>` : ' <span class="badge ok">grátis</span>')}
               <div class="small muted">${esc(x.login || 'login antigo')}${x.phone ? ` · ${esc(Acolia.fmtPhone ? Acolia.fmtPhone(x.phone) : x.phone)}` : ''}</div>
               <div class="small muted">${x.last_login_at ? `Último acesso: ${when(x.last_login_at)}` : 'Ainda não entrou'}</div></div></div>
               <button type="button" class="icon-btn" data-sec-del="${x.id}" aria-label="Tirar ${esc(x.name)}" title="Tirar">${ic('trash', 18)}</button></div>
@@ -46,13 +46,13 @@
       if (!b) return;
       try {
         if (b.matches('[data-sec-invite]')) {
-          const extra = d.items.length >= d.billing.free;
+          const extra = d.billing.count >= d.billing.free;
           let name = '';
           const perms = { ...Object.fromEntries(d.perms.map((p) => [p.key, p.key !== 'financeiro'])) };
           const v = await window.Acolia.modal({
             title: 'Convidar secretária',
             html: `<p class="small" style="margin-top:0">Você gera um link e manda pelo WhatsApp. Ela abre, cria a conta dela (nome, e-mail, WhatsApp e senha) e já entra no seu painel. O link vale 7 dias.</p>
-              ${extra ? `<div class="notice warn small" style="margin:0 0 10px">Você já tem ${d.items.length} secretária(s). Esta vai custar <b>${money(d.billing.extra_cents)} por mês</b>, somado à sua mensalidade, a partir do próximo pagamento.</div>` : '<div class="notice info small" style="margin:0 0 10px">A 1ª secretária é <b>grátis</b>.</div>'}
+              ${extra ? `<div class="notice warn small" style="margin:0 0 10px">Você já tem ${d.billing.count} secretária(s). Esta vai custar <b>${money(d.billing.extra_cents)} por mês</b>, somado à sua mensalidade, a partir do próximo pagamento.</div>` : '<div class="notice info small" style="margin:0 0 10px">A 1ª secretária é <b>grátis</b>.</div>'}
               <div class="field"><label>Nome dela <span class="muted small" style="font-weight:600">(opcional)</span></label><input data-inv-name maxlength="80" placeholder="Ex.: Ana Paula"></div>
               <div class="small" style="font-weight:700;margin-bottom:4px">O que ela vai poder fazer</div>
               <div class="sec-perms">${d.perms.map((p) => `<label class="sec-perm"><input type="checkbox" data-inv-perm="${p.key}" ${perms[p.key] ? 'checked' : ''}><span><b>${esc(p.label)}</b><small>${esc(p.help)}</small></span></label>`).join('')}</div>`,

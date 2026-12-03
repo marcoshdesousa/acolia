@@ -28,6 +28,7 @@ function createApp() {
   require('./reviews'); // avaliações com comentário (colunas)
   require('./stats'); // estatísticas do perfil (tabela)
   require('./qa'); // perguntas e respostas (tabelas)
+  require('./clinicTeam'); // clínicas: convites, recepção, agenda e financeiro (versão 3.2)
   require('./booking'); // vários endereços e formas de pagamento das consultas (colunas)
   require('./profileExtras'); // gênero, planos de saúde, serviços e currículo (colunas)
   const { UPLOAD_DIR } = require('./upload');
@@ -115,6 +116,8 @@ function createApp() {
   app.use('/api/calendar-feed', require('./calendarFeed').router);
   app.use('/api/qa', require('./qa').router); // perguntas e respostas (versão 3.0)
   app.use('/api/secretaria', require('./routes/secretary').router); // convite e troca de profissional (versão 3.1)
+  app.use('/api/clinica', require('./routes/clinicInvite').router); // convite da clínica para o profissional (versão 3.2)
+  app.get('/clinica/convite/:token', (_req, res) => res.sendFile(path.join(pub, 'clinica-convite.html')));
   app.get('/secretaria/:token', (_req, res) => res.sendFile(path.join(pub, 'secretaria.html')));
   app.use('/api/professional/records', require('./records').router); // prontuário eletrônico (versão 2.8)
   app.use('/api/professional', require('./routes/professional').router);

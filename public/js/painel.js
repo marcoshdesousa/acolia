@@ -226,6 +226,22 @@
   // Versão 3.1: secretárias por convite (Configurações)
   $('[data-secretary-card]')?.remove();
   if (!isSec) window.AcoliaSecretary?.card($('[data-secretaries-card]'));
+  // Versão 3.2: clínicas em que o profissional atende (pode sair quando quiser)
+  async function myClinics() {
+    const box = $('[data-myclinics-card]');
+    if (!box) return;
+    let d;
+    try { d = await api('/api/professional/clinics'); } catch { return; }
+    box.hidden = !d.items.length;
+    box.innerHTML = `<h2 style="margin:0">Minhas clínicas</h2><p class="small muted" style="margin:0">Você aparece na página destas clínicas. A recepção delas ajuda com a sua agenda (veja em Secretárias).</p>
+      ${d.items.map((c) => `<div class="ct-item">${c.logo ? `<img src="${esc(c.logo)}" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover">` : avatar(c.name, null, 'sm')}<div class="grow"><b>${esc(c.name)}</b><div class="small muted">${esc(c.city)} - ${esc(c.state)}</div></div>
+        <a class="btn ghost sm" href="/${esc(c.slug)}" target="_blank" rel="noopener">Ver</a><button type="button" class="btn ghost sm danger-text" data-leave="${c.id}">Sair</button></div>`).join('')}`;
+    box.querySelectorAll('[data-leave]').forEach((b) => b.addEventListener('click', async () => {
+      if (!(await confirmDialog('Sair desta clínica? Você deixa de aparecer na página dela e a recepção dela deixa de ver a sua agenda.', { okLabel: 'Sair', danger: true }))) return;
+      try { await api(`/api/professional/clinics/${b.dataset.leave}`, { method: 'DELETE' }); toast('Você saiu da clínica'); myClinics(); window.AcoliaSecretary?.card($('[data-secretaries-card]')); } catch (ex) { toast(ex.message, 'error'); }
+    }));
+  }
+  if (!isSec) myClinics();
   // Mensagens prontas (até 10), usadas no chat pelo "+"
   window.AcoliaQuick?.editor($('[data-quick-card]'));
   bindUfCity(form.state, form.city);

@@ -121,13 +121,18 @@ const touch = (secretaryId, proId) => db.prepare("UPDATE sec_links SET last_used
 
 // ---------- Do profissional ----------
 function listFor(proId) {
-  const items = db.prepare(`SELECT p.id, p.name, p.login, p.phone, p.last_login_at, l.perms, l.created_at, l.last_used_at FROM sec_links l JOIN sec_people p ON p.id = l.secretary_id
-    WHERE l.professional_id = ? AND l.status = 'ativo' ORDER BY l.id`).all(proId).map((r) => ({ ...r, login: r.login.includes('@') ? r.login : '', perms: cleanPerms(r.perms) }));
+  const cc = hasClinicCol();
+  const items = db.prepare(`SELECT p.id, p.name, p.login, p.phone, p.last_login_at, l.perms, l.created_at, l.last_used_at${cc ? ', l.clinic_id, c.name AS clinic_name' : ''}
+    FROM sec_links l JOIN sec_people p ON p.id = l.secretary_id ${cc ? 'LEFT JOIN clinics c ON c.id = l.clinic_id' : ''}
+    WHERE l.professional_id = ? AND l.status = 'ativo' ORDER BY ${cc ? 'l.clinic_id IS NOT NULL, ' : ''}l.id`).all(proId)
+    .map((r) => ({ ...r, login: r.login.includes('@') ? r.login : '', perms: cleanPerms(r.perms), clinic: r.clinic_id ? r.clinic_name : null }));
   const invites = db.prepare("SELECT token, name, perms, created_at, expires_at FROM sec_invites WHERE professional_id = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC").all(proId)
     .map((i) => ({ ...i, perms: cleanPerms(i.perms) }));
   return { items, invites, billing: billing(proId), perms: Object.entries(PERMS).map(([key, [label, help]]) => ({ key, label, help })) };
 }
-const activeCount = (proId) => db.prepare("SELECT COUNT(*) n FROM sec_links WHERE professional_id = ? AND status = 'ativo'").get(proId).n;
+const hasClinicCol = () => { try { db.prepare('SELECT clinic_id FROM sec_links LIMIT 0').all(); return true; } catch { return false; } };
+// Só as secretárias do profissional (a recepção da clínica entra no plano da clínica, sem custo para ele)
+const activeCount = (proId) => db.prepare(`SELECT COUNT(*) n FROM sec_links WHERE professional_id = ? AND status = 'ativo'${hasClinicCol() ? ' AND clinic_id IS NULL' : ''}`).get(proId).n;
 // Quanto as secretárias somam na mensalidade
 function billing(proId) {
   const n = activeCount(proId);
@@ -171,6 +176,16 @@ function accept(token, b) {
   if (!info) throw new U.HttpError(404, 'Convite não encontrado. Peça um link novo ao profissional.');
   if (info.used) throw new U.HttpError(409, 'Este convite já foi usado. Peça um link novo ao profissional.');
   if (!info.valid) throw new U.HttpError(410, 'Este convite venceu (vale 7 dias). Peça um link novo ao profissional.');
+  const person = findOrCreatePerson(b);
+  const i = info.row;
+  db.prepare(`INSERT INTO sec_links (secretary_id, professional_id, perms) VALUES (?, ?, ?)
+    ON CONFLICT(secretary_id, professional_id) DO UPDATE SET status = 'ativo', perms = excluded.perms, clinic_id = NULL`).run(person.id, i.professional_id, i.perms);
+  db.prepare("UPDATE sec_invites SET used_at = datetime('now'), used_by = ? WHERE token = ?").run(person.id, i.token);
+  log(i.professional_id, person.id, 'Aceitou o convite e começou a ajudar');
+  return { person, professionalId: i.professional_id };
+}
+// Conta da secretária: entra com a que já tem (e-mail e senha) ou cria (nome, e-mail, WhatsApp e senha)
+function findOrCreatePerson(b) {
   const login = U.cleanText(b.login, 160).toLowerCase();
   let person = personByLogin(login);
   if (b.mode === 'existing' || (person && !b.name)) {
@@ -189,12 +204,7 @@ function accept(token, b) {
     const r = db.prepare('INSERT INTO sec_people (name, login, phone, password_hash) VALUES (?, ?, ?, ?)').run(name, login, phone, U.hashPassword(b.password));
     person = db.prepare('SELECT * FROM sec_people WHERE id = ?').get(Number(r.lastInsertRowid));
   }
-  const i = info.row;
-  db.prepare(`INSERT INTO sec_links (secretary_id, professional_id, perms) VALUES (?, ?, ?)
-    ON CONFLICT(secretary_id, professional_id) DO UPDATE SET status = 'ativo', perms = excluded.perms`).run(person.id, i.professional_id, i.perms);
-  db.prepare("UPDATE sec_invites SET used_at = datetime('now'), used_by = ? WHERE token = ?").run(person.id, i.token);
-  log(i.professional_id, person.id, 'Aceitou o convite e começou a ajudar');
-  return { person, professionalId: i.professional_id };
+  return person;
 }
 
 // ---------- Registro do que ela faz ----------
@@ -310,4 +320,4 @@ function legacyReset(proId) {
 
 module.exports = { ctx, current, PERMS, DEFAULT_PERMS, cleanPerms, EXTRA_CENTS, FREE, personByLogin, byLogin, sessionSecretary, prosOf, touch,
   listFor, billing, activeCount, createInvite, dropInvite, setPerms, unlink, logFor, inviteInfo, accept, log, logger, guard,
-  remove, legacyOf, legacyCreate, legacyReset };
+  remove, legacyOf, legacyCreate, legacyReset, findOrCreatePerson };

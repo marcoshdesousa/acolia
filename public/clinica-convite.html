@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR" data-no-portal>
+<head>
+  <title>Convite da clínica — Acolia</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2e5a4f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/img/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar"><div class="container">
+    <a class="brand" href="/"><span data-logo><img class="brand-mark" src="/img/acolia-icone.png" alt="" width="34" height="34" style="object-fit:contain"></span><img class="brand-word" src="/img/logo-nome.png" alt="Acolia"></a>
+  </div></header>
+  <main class="narrow" style="padding-top:28px;padding-bottom:48px;max-width:520px" data-root><div class="spinner"></div></main>
+  <script src="/js/common.js"></script>
+  <script>
+  (async () => {
+    const { $, esc, api, avatar } = Acolia;
+    const root = $('[data-root]');
+    const token = location.pathname.split('/').filter(Boolean)[2] || '';
+    let d;
+    try { d = await api(`/api/clinica/convite/${encodeURIComponent(token)}`); } catch (e) {
+      root.innerHTML = `<div class="card stack center"><h1 style="font-size:1.4rem;margin:0">Convite não encontrado</h1><p class="muted">${esc(e.message)}</p><a class="btn" href="/painel">Ir para o meu painel</a></div>`;
+      return;
+    }
+    const c = d.clinic || {};
+    const head = `<div class="card stack center">${c.logo ? `<img src="${esc(c.logo)}" alt="" style="width:96px;height:96px;border-radius:20px;object-fit:cover;margin:0 auto">` : avatar(c.name || 'Clínica', null, 'xl')}
+      <h1 style="font-size:1.35rem;margin:0">A <b>${esc(c.name || 'clínica')}</b> convidou você para fazer parte da clínica na Acolia</h1>
+      <p class="muted" style="margin:0">${esc([c.address, c.city && `${c.city} - ${c.state}`].filter(Boolean).join(' · '))}</p></div>`;
+    if (!d.valid) {
+      root.innerHTML = `${head}<div class="card stack center" style="margin-top:14px"><b>${d.used ? 'Este convite já foi usado.' : 'Este convite venceu.'}</b><p class="muted" style="margin:0">Peça um link novo à clínica.</p><a class="btn" href="/painel">Ir para o meu painel</a></div>`;
+      return;
+    }
+    root.innerHTML = `${head}
+      <div class="card stack" style="margin-top:14px">
+        <b>O que muda para você</b>
+        <ul class="small" style="margin:0;padding-left:18px;display:grid;gap:6px">
+          <li>Você aparece na página da clínica, com o seu perfil, a sua agenda e as suas avaliações (tudo continua seu).</li>
+          ${d.staff ? `<li>A <b>recepção da clínica</b> (${d.staff} pessoa${d.staff === 1 ? '' : 's'}) passa a poder cuidar da sua agenda e das conversas. Você ajusta o que ela pode fazer em <b>Configurações → Secretárias</b>.</li>` : '<li>Quando a clínica tiver recepção, ela poderá cuidar da sua agenda e das conversas (você ajusta o que ela pode fazer).</li>'}
+          <li>A recepção <b>nunca</b> vê o seu prontuário nem entra nas suas consultas por vídeo.</li>
+          <li>Não custa nada para você. Você pode sair da clínica quando quiser.</li>
+        </ul>
+        <div class="form-error hidden" data-err></div>
+        ${d.me ? `<button type="button" class="btn block" data-accept>Aceitar como ${esc(d.me.name)}</button>`
+          : `<a class="btn block" href="/entrar?next=${encodeURIComponent(location.pathname)}#profissional">Entrar com a minha conta de profissional</a>
+             <a class="btn secondary block" href="/cadastro-profissional">Ainda não tenho conta: criar</a>`}
+      </div>`;
+    $('[data-accept]')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try { await api(`/api/clinica/convite/${encodeURIComponent(token)}`, { method: 'POST' }); location.href = '/painel#conta'; }
+      catch (ex) { const err = $('[data-err]'); err.textContent = ex.message; err.classList.remove('hidden'); e.target.disabled = false; }
+    });
+  })();
+  </script>
+</body>
+</html>
