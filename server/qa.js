@@ -57,6 +57,12 @@ try { db.exec('ALTER TABLE notifications ADD COLUMN question_id INTEGER'); } cat
 const slugify = (s) => U.norm(String(s || '')).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '');
 const clean = (s, n) => require('./reviews').cleanComment(String(s || '').slice(0, n * 2)).slice(0, n);
 // Sinais de crise: não publica e mostra ajuda imediata
+// Versão 3.9: por que a pergunta não foi publicada (crise, emergência, consulta, ofensiva…) e o motivo
+try { db.exec('ALTER TABLE qa_blocked ADD COLUMN category TEXT'); } catch { /* já existe */ }
+try { db.exec('ALTER TABLE qa_blocked ADD COLUMN reason TEXT'); } catch { /* já existe */ }
+try { db.exec("ALTER TABLE qa_questions ADD COLUMN ai_checked INTEGER NOT NULL DEFAULT 0"); } catch { /* já existe */ }
+// Regra fixa (vale sempre, com ou sem a inteligência): links não são publicados (telefone e e-mail já saem sozinhos)
+const LINK = /https?:\/\/|www\.|\b[\w-]+\.(com|net|org|br|io|app|link|ly)(\b|\/)/i;
 const CRISIS = /suic[ií]d|me matar|tirar (a )?minha (pr[oó]pria )?vida|quero morrer|vontade de morrer|acabar com (a )?minha vida|n[aã]o quero mais viver|me cortar|automutila|auto-?les[aã]o|overdose/i;
 const CRISIS_MSG = 'Sentimos muito que você esteja passando por isso. A sua pergunta não foi publicada para você ter ajuda agora: ligue para o CVV 188 (24 horas, grátis, ou cvv.org.br) ou, em risco de vida, para o SAMU 192. Você também pode mandar mensagem para um profissional da Acolia.';
 // Resposta: sem preço nem promoção (regra dos conselhos profissionais)
@@ -175,21 +181,28 @@ router.get('/:key', (req, res) => {
 });
 
 // Paciente pergunta (anônimo)
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   if (req.auth?.role !== 'patient') throw new U.HttpError(req.auth ? 403 : 401, 'Crie sua conta grátis (ou entre) para fazer uma pergunta.');
   const me = req.auth.user;
   const title = clean(req.body.title, 160).replace(/\s+/g, ' ').trim();
   const body = clean(req.body.body, 2000).trim();
   if (title.length < 10) throw new U.HttpError(400, 'Escreva a sua pergunta (pelo menos 10 letras).');
-  if (CRISIS.test(`${title} ${body}`)) {
-    db.prepare('INSERT INTO qa_blocked (patient_id, text) VALUES (?, ?)').run(me.id, `${title}\n${body}`);
-    throw Object.assign(new U.HttpError(422, CRISIS_MSG), { extra: { crisis: true } });
-  }
+  const AI = require('./qaAI');
+  const block = (category, reason, message) => {
+    db.prepare('INSERT INTO qa_blocked (patient_id, text, category, reason) VALUES (?, ?, ?, ?)').run(me.id, `${title}\n${body}`, category, reason || '');
+    throw Object.assign(new U.HttpError(422, message), { extra: { crisis: category === 'crise', emergency: category === 'emergencia', category } });
+  };
+  if (CRISIS.test(`${title} ${body}`)) block('crise', 'Regra fixa: palavras de crise', CRISIS_MSG);
+  if (LINK.test(`${title} ${body}`)) block('propaganda', 'Regra fixa: link', AI.MESSAGES.propaganda);
   const portal = require('./portals').valid(req.body.portal) ? req.body.portal : 'psi';
+  // Versão 3.9: inteligência (Gemini), se o administrador ligou: publicar, crise, emergência ou recusar com orientação
+  const ai = await AI.classify({ title, body, area: require('./portals').PORTALS[portal]?.area });
+  if (ai && ai.decisao !== 'publicar') block(ai.categoria, `Inteligência: ${ai.motivo}`, ai.categoria === 'crise' ? CRISIS_MSG : ai.message);
   const specialty = U.cleanText(req.body.specialty, 80);
   const today = db.prepare("SELECT COUNT(*) n FROM qa_questions WHERE patient_id = ? AND created_at >= ?").get(me.id, new Date(Date.now() - 864e5).toISOString()).n;
   if (today >= 5) throw new U.HttpError(429, 'Você já fez 5 perguntas hoje. Tente de novo amanhã.');
   const info = db.prepare('INSERT INTO qa_questions (patient_id, portal, specialty, title, body, slug) VALUES (?, ?, ?, ?, ?, ?)').run(me.id, portal, specialty, title, body, slugify(title));
+  if (ai) db.prepare('UPDATE qa_questions SET ai_checked = 1 WHERE id = ?').run(Number(info.lastInsertRowid));
   const q = db.prepare('SELECT * FROM qa_questions WHERE id = ?').get(Number(info.lastInsertRowid));
   try { notifyPros(q); } catch (e) { console.warn('[perguntas] aviso', e.message); }
   require('./cloud').scheduleBackup();
@@ -263,4 +276,8 @@ function forSitemap() {
   return db.prepare("SELECT q.id, q.slug, q.created_at FROM qa_questions q WHERE q.status = 'publicada' AND EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id AND a.status = 'publicada') ORDER BY q.id DESC LIMIT 5000").all();
 }
 
-module.exports = { router, list, getQ, questionOut, adminList, setQuestionHidden, setAnswerHidden, forSitemap, slugify, CRISIS_MSG };
+// Administração: as perguntas que não foram publicadas (com o motivo)
+const blockedList = () => db.prepare('SELECT b.*, p.name AS patient_name FROM qa_blocked b LEFT JOIN patients p ON p.id = b.patient_id ORDER BY b.id DESC LIMIT 60').all()
+  .map((b) => ({ id: b.id, text: b.text, category: b.category || 'crise', reason: b.reason || 'Regra fixa: palavras de crise', patient_name: b.patient_name || '', created_at: b.created_at }));
+
+module.exports = { blockedList, router, list, getQ, questionOut, adminList, setQuestionHidden, setAnswerHidden, forSitemap, slugify, CRISIS_MSG };

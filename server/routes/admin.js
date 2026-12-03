@@ -163,7 +163,23 @@ router.get('/locations', (_req, res) => {
 
 // ---------- Profissionais ----------
 // Perguntas e respostas (versão 3.0): a equipe esconde pergunta ou resposta
-router.get('/qa', (req, res) => res.json({ items: require('../qa').adminList(), blocked: require('../db').db.prepare('SELECT COUNT(*) n FROM qa_blocked').get().n }));
+router.get('/qa', (req, res) => res.json({ items: require('../qa').adminList(), blocked: require('../db').db.prepare('SELECT COUNT(*) n FROM qa_blocked').get().n,
+  blocked_list: require('../qa').blockedList(), ai: require('../qaAI').config() }));
+// Versão 3.9: moderação das perguntas com inteligência (Gemini): ligar, chave da API, modelo e testar
+router.get('/qa/ai', (req, res) => res.json(require('../qaAI').config()));
+router.put('/qa/ai', (req, res) => {
+  const AI = require('../qaAI');
+  const b = req.body || {};
+  if (b.on && !AI.config().has_key && !(typeof b.key === 'string' && b.key.trim())) throw new U.HttpError(400, 'Cole a chave da API do Gemini para ligar.');
+  res.json(AI.save({ on: b.on, key: b.key, model: b.model, removeKey: !!b.remove_key }));
+});
+router.post('/qa/ai/test', async (req, res) => {
+  const AI = require('../qaAI');
+  const text = U.cleanText(req.body.text, 600) || 'Terapia online funciona tão bem quanto a presencial?';
+  if (!AI.config().has_key) throw new U.HttpError(400, 'Salve a chave da API do Gemini primeiro.');
+  try { res.json(await AI.classify({ title: text, body: '' }, { force: true })); }
+  catch (e) { throw new U.HttpError(502, `O Gemini não respondeu: ${e.message}`); }
+});
 router.post('/qa/:id/hidden', (req, res) => { require('../qa').setQuestionHidden(req.params.id, !!req.body.hidden); res.json({ ok: true }); });
 router.post('/qa/answers/:id/hidden', (req, res) => { require('../qa').setAnswerHidden(req.params.id, !!req.body.hidden); res.json({ ok: true }); });
 

@@ -146,6 +146,15 @@
             await A().modal({ title: 'Você não está sozinho(a)', html: `<p>${esc(ex.message)}</p><div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn" href="tel:188">Ligar para o CVV 188</a><a class="btn secondary" href="tel:192">SAMU 192</a></div>`, actions: [{ label: 'Fechar', class: 'secondary' }] });
             return;
           }
+          // Versão 3.9: urgência médica → SAMU 192; precisa de consulta → conversar com um profissional
+          if (ex.data?.emergency) {
+            await A().modal({ title: 'Procure ajuda agora', html: `<p>${esc(ex.message)}</p><div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn" href="tel:192">Ligar para o SAMU 192</a></div>`, actions: [{ label: 'Fechar', class: 'secondary' }] });
+            return;
+          }
+          if (ex.data?.category === 'consulta') {
+            await A().modal({ title: 'Converse com um profissional', html: `<p>${esc(ex.message)}</p><a class="btn" href="/app#buscar">Encontrar um profissional</a>`, actions: [{ label: 'Fechar', class: 'secondary' }] });
+            return;
+          }
           err.textContent = ex.message; err.classList.remove('hidden');
         }
       });

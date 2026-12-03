@@ -684,3 +684,57 @@ test('histórico de consultas do paciente (3.8): só as que já passaram ou term
   assert.equal(it2.can_rate, false);
   void pt;
 });
+
+test('perguntas com inteligência (3.9): Gemini decide publicar, crise, emergência ou recusar; regras fixas; admin com a chave', async () => {
+  const AI = require('../server/qaAI');
+  const adm = client();
+  await adm.post('/api/auth/admin/login', { username: 'admin', password: 'senha-admin-123' });
+  const put = (body) => fetch(`${base}/api/admin/qa/ai`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: adm.cookie }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  // Ligar sem chave: não deixa
+  assert.equal((await put({ on: true })).status, 400);
+  let r = await put({ on: true, key: 'AIzaChaveDeTeste1234' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.on, true);
+  assert.equal(r.data.key_hint, '••••1234');
+  assert.equal(JSON.stringify(r.data).includes('AIzaChaveDeTeste1234'), false, 'a chave não volta inteira');
+  const { db } = require('../server/db');
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'qa_ai_key'").get().value.includes('AIza'), false, 'guardada criptografada');
+  // Respostas simuladas do Gemini
+  AI._setClassifier(async (text) => {
+    if (/mg|dose|remédio/i.test(text)) return { decisao: 'recusar', categoria: 'consulta', motivo: 'pede dose de remédio' };
+    if (/dor no peito agora/i.test(text)) return { decisao: 'emergencia', categoria: 'emergencia', motivo: 'urgência' };
+    if (/sem saída/i.test(text)) return { decisao: 'crise', categoria: 'crise', motivo: 'risco' };
+    if (/futebol/i.test(text)) return { decisao: 'recusar', categoria: 'fora_do_tema', motivo: 'não é saúde' };
+    return { decisao: 'publicar', categoria: 'ok', motivo: 'dúvida comum' };
+  });
+  const pt = await mkPatient('Paula Pergunta Gemini', nextCpf());
+  r = await pt.post('/api/qa', { title: 'Quantos mg de remédio para dormir eu tomo?', portal: 'med' });
+  assert.equal(r.status, 422);
+  assert.equal(r.data.category, 'consulta');
+  assert.match(r.data.error, /profissional da Acolia/);
+  r = await pt.post('/api/qa', { title: 'Estou com dor no peito agora, o que faço?', portal: 'med' });
+  assert.equal(r.status, 422);
+  assert.equal(r.data.emergency, true);
+  assert.match(r.data.error, /SAMU 192/);
+  r = await pt.post('/api/qa', { title: 'Me sinto sem saída e cansada de tudo', portal: 'psi' });
+  assert.equal(r.data.crisis, true);
+  assert.match(r.data.error, /CVV 188/);
+  r = await pt.post('/api/qa', { title: 'Quem ganha o jogo de futebol hoje?', portal: 'psi' });
+  assert.equal(r.data.category, 'fora_do_tema');
+  // Regra fixa: link não publica (mesmo antes da inteligência)
+  r = await pt.post('/api/qa', { title: 'Vejam o meu site www.vendas-remedio.com agora', portal: 'psi' });
+  assert.equal(r.data.category, 'propaganda');
+  // Dúvida comum: publica
+  r = await pt.post('/api/qa', { title: 'Como saber se preciso de aparelho nos dentes?', portal: 'odonto' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  // Gemini fora do ar: publica só com as regras fixas
+  AI._setClassifier(async () => { throw new Error('fora do ar'); });
+  r = await pt.post('/api/qa', { title: 'Alongamento antes da corrida ajuda mesmo?', portal: 'fisio' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  // Admin vê as não publicadas com o motivo
+  const list = (await adm.get('/api/admin/qa')).data;
+  assert.ok(list.blocked_list.some((b) => b.category === 'consulta' && /dose/.test(b.reason)));
+  assert.ok(list.blocked_list.some((b) => b.category === 'emergencia'));
+  AI._setClassifier(null);
+  await put({ on: false, remove_key: true });
+});

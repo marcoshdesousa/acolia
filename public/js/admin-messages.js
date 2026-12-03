@@ -29,7 +29,32 @@
     box.innerHTML = '<div class="spinner"></div>';
     let d;
     try { d = await api('/api/admin/qa'); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-    box.innerHTML = `<p class="small muted">As perguntas aparecem para todos sem o nome do paciente (aqui você vê quem perguntou). Esconda o que for ofensivo, propaganda ou tiver dados pessoais. ${d.blocked ? `<b>${d.blocked}</b> pergunta(s) com sinal de crise não foram publicadas (a pessoa recebeu o CVV 188 e o SAMU 192).` : ''} <a href="/perguntas" target="_blank" rel="noopener">Ver a página pública</a></p>
+    // Versão 3.9: moderação automática com inteligência (Gemini) e as perguntas que não foram publicadas
+    const ai = d.ai || {};
+    const CAT = { crise: 'Crise (CVV 188 / SAMU 192)', emergencia: 'Emergência (SAMU 192)', consulta: 'Precisa de consulta', ofensiva: 'Ofensiva',
+      dados_pessoais: 'Dados pessoais', propaganda: 'Propaganda ou link', fora_do_tema: 'Fora do tema' };
+    const aiCard = `<div class="card stack qa-ai" style="margin-bottom:14px">
+        <div class="row between" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">Moderação automática com inteligência (Gemini)</h3>
+          <span class="badge ${ai.on && ai.has_key ? 'ok' : ''}">${ai.on && ai.has_key ? 'Ligada' : 'Desligada'}</span></div>
+        <p class="small muted" style="margin:0">A pergunta do paciente é publicada na hora. Com a inteligência ligada, o Gemini lê cada pergunta antes:
+          <b>publica</b> as dúvidas comuns, <b>não publica</b> casos de crise (mostra o CVV 188 e o SAMU 192) e de emergência (SAMU 192), e <b>recusa com orientação</b>
+          pedidos de remédio/dose/receita (manda procurar um profissional), ofensas, dados pessoais, propaganda e o que não é de saúde.
+          As regras fixas valem sempre: palavras de crise, links, e telefone e e-mail apagados sozinhos. Se o Gemini não responder, a pergunta segue só com as regras fixas.</p>
+        <label class="switch-row" style="margin:0"><span class="sw-text"><b>Usar a inteligência nas perguntas</b><span class="small muted">${ai.has_key ? `Chave salva ${esc(ai.key_hint)}${ai.from_env ? ' (do Render)' : ''}` : 'Cole a chave da API do Gemini abaixo para ligar.'}</span></span>
+          <input type="checkbox" class="switch" role="switch" data-ai-on ${ai.on ? 'checked' : ''} aria-label="Usar a inteligência nas perguntas"></label>
+        <div class="grid-2">
+          <div class="field" style="margin:0"><label for="ai-key">Chave da API do Gemini</label><input id="ai-key" type="password" autocomplete="off" data-ai-key placeholder="${ai.has_key ? 'Deixe em branco para manter a atual' : 'Cole aqui a chave (começa com AIza…)'}"></div>
+          <div class="field" style="margin:0"><label for="ai-model">Modelo</label><input id="ai-model" data-ai-model value="${esc(ai.model || '')}"></div>
+        </div>
+        <p class="small muted" style="margin:0">Pegue a chave grátis em <b>aistudio.google.com</b> → "Get API key". O modelo padrão é rápido e barato; só troque se o Google desativar este.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-ai-save>Salvar</button>
+          <button type="button" class="btn sm secondary" data-ai-test ${ai.has_key ? '' : 'disabled'}>Testar com uma pergunta</button>
+          ${ai.has_key && !ai.from_env ? '<button type="button" class="btn sm ghost danger-text" data-ai-del>Apagar a chave</button>' : ''}</div>
+      </div>
+      ${(d.blocked_list || []).length ? `<details class="card" style="margin-bottom:14px"><summary><b>Perguntas que não foram publicadas (${d.blocked_list.length})</b></summary>
+        <div class="rv-list" style="margin-top:8px">${d.blocked_list.map((b) => `<div class="rv-item"><div class="rv-head"><span class="badge ${b.category === 'crise' || b.category === 'emergencia' ? 'warn' : ''}">${esc(CAT[b.category] || b.category)}</span>
+          <span class="small muted">${esc(b.patient_name || '—')} · ${esc(String(b.created_at).slice(0, 16).replace('T', ' '))}</span></div><p class="rv-text">${esc(b.text)}</p><p class="small muted" style="margin:0">${esc(b.reason)}</p></div>`).join('')}</div></details>` : ''}`;
+    box.innerHTML = aiCard + `<p class="small muted">As perguntas aparecem para todos sem o nome do paciente (aqui você vê quem perguntou). Esconda o que for ofensivo, propaganda ou tiver dados pessoais. ${d.blocked ? `<b>${d.blocked}</b> pergunta(s) com sinal de crise não foram publicadas (a pessoa recebeu o CVV 188 e o SAMU 192).` : ''} <a href="/perguntas" target="_blank" rel="noopener">Ver a página pública</a></p>
       <div class="rv-list">${d.items.length ? d.items.map((q) => `<div class="rv-item">
           <div class="rv-head"><b>${esc(q.title)}</b>${q.hidden ? '<span class="badge">Escondida</span>' : ''}<span class="small muted">por ${esc(q.patient_name || '—')} · ${esc(q.area)}${q.specialty ? ` · ${esc(q.specialty)}` : ''}</span></div>
           ${q.body ? `<p class="rv-text">${esc(q.body)}</p>` : ''}
@@ -37,6 +62,20 @@
           ${q.answers.map((a) => `<div class="rv-reply"><b class="small">${esc(a.pro_name)} · ${esc(a.profession)}</b>${a.status !== 'publicada' ? ' <span class="badge">Escondida</span>' : ''}<p>${esc(a.body)}</p>
             <button type="button" class="btn ghost sm" data-qa-ahide="${a.id}" data-to="${a.status !== 'publicada' ? 0 : 1}">${a.status !== 'publicada' ? 'Mostrar resposta' : 'Esconder resposta'}</button></div>`).join('')}
         </div>`).join('') : '<p class="muted">Ainda não há perguntas.</p>'}</div>`;
+    const saveAi = async (body) => { try { await api('/api/admin/qa/ai', { method: 'PUT', body }); toast('Salvo ✓'); loadQa(); } catch (e) { toast(e.message, 'error'); loadQa(); } };
+    $('[data-ai-save]', box)?.addEventListener('click', () => saveAi({ on: $('[data-ai-on]', box).checked, key: $('[data-ai-key]', box).value, model: $('[data-ai-model]', box).value }));
+    $('[data-ai-on]', box)?.addEventListener('change', (e) => saveAi({ on: e.target.checked, key: $('[data-ai-key]', box).value, model: $('[data-ai-model]', box).value }));
+    $('[data-ai-del]', box)?.addEventListener('click', () => saveAi({ on: false, remove_key: true }));
+    $('[data-ai-test]', box)?.addEventListener('click', async () => {
+      let text = '';
+      const v = await modal({ title: 'Testar a inteligência', html: '<div class="field" style="margin:0"><label>Escreva uma pergunta de exemplo</label><textarea data-t rows="3" style="width:100%">Qual remédio tomar para ansiedade e quantos mg?</textarea></div>',
+        onOpen: (dlg) => { const t = dlg.querySelector('[data-t]'); text = t.value; t.addEventListener('input', () => { text = t.value; }); }, actions: [{ label: 'Cancelar', class: 'secondary' }, { label: 'Testar', value: 'ok' }] });
+      if (v !== 'ok') return;
+      try {
+        const r = await api('/api/admin/qa/ai/test', { method: 'POST', body: { text } });
+        await modal({ title: r.decisao === 'publicar' ? 'Seria publicada' : 'Não seria publicada', html: `<p><b>${esc(CAT[r.categoria] || 'Pode publicar')}</b></p><p class="small muted">${esc(r.motivo || '')}</p>${r.message ? `<p class="small">O paciente veria: ${esc(r.message)}</p>` : ''}`, actions: [{ label: 'Fechar' }] });
+      } catch (e) { toast(e.message, 'error'); }
+    });
     $$('[data-qa-hide]', box).forEach((b) => b.addEventListener('click', async () => {
       try { await api(`/api/admin/qa/${b.dataset.qaHide}/hidden`, { method: 'POST', body: { hidden: b.dataset.to === '1' } }); toast('Pronto ✓'); loadQa(); } catch (e) { toast(e.message, 'error'); }
     }));
