@@ -507,6 +507,13 @@ router.post('/appointments/:id/refund-received', (req, res) => {
 });
 
 // ---------- Profissional ----------
+// Versão 3.7: tocou em "Enviar lembrete no WhatsApp" (profissional ou secretária): guarda que foi enviado
+router.post('/appointments/:id/reminded', (req, res) => {
+  if (!isPro(req)) throw new U.HttpError(403, 'Só o profissional (ou a secretária) envia o lembrete.');
+  const a = loadMine(req, req.params.id);
+  db.prepare("UPDATE appointments SET wa_reminded_at = datetime('now') WHERE id = ?").run(a.id);
+  res.json(G.view(G.getAppt(a.id), role(req)));
+});
 router.post('/appointments/:id/send-pix', (req, res) => {
   if (!isPro(req)) throw new U.HttpError(403, 'Só o profissional envia a chave Pix.');
   const a = loadMine(req, req.params.id);

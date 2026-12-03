@@ -631,3 +631,25 @@ test('busca (3.5): presencial só quem tem consultório; teleconsulta quem atend
   const sFree = !!G.nextAvailableFor(db.prepare('SELECT * FROM professionals WHERE id = ?').get(S.id), null);
   if (cFree && !sFree) assert.ok(online.indexOf(cid) < online.indexOf(S.id), JSON.stringify({ online, cid, sid: S.id }));
 });
+
+test('lembrete pelo WhatsApp (3.7): link com a mensagem pronta para o profissional; o paciente não vê; marca como enviado', async () => {
+  const { db } = require('../server/db');
+  const cid = C.me.id || C.id;
+  const a = db.prepare("SELECT * FROM appointments WHERE professional_id = ? AND status = 'confirmada' AND start_at > ? ORDER BY start_at LIMIT 1").get(cid, G.iso(clock));
+  assert.ok(a, 'precisa de uma consulta marcada para testar');
+  db.prepare("UPDATE patients SET phone = '11988887777' WHERE id = ?").run(a.patient_id);
+  let r = await C.cl.get(`/api/agenda/appointments/${a.id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const w = r.data.wa_reminder;
+  assert.ok(w, 'o profissional vê o lembrete');
+  assert.match(w.url, /^https:\/\/wa\.me\/5511988887777\?text=/);
+  assert.match(w.text, /^Olá, \w+! Passando para lembrar da sua consulta (online|presencial) com /);
+  assert.match(w.text, /Veja os detalhes da sua consulta na Acolia: https?:\/\/\S+\/app/);
+  assert.equal(w.sent_at, null);
+  r = await C.cl.post(`/api/agenda/appointments/${a.id}/reminded`);
+  assert.equal(r.status, 200);
+  assert.ok(r.data.wa_reminder.sent_at, 'fica marcado como enviado');
+  // O paciente não recebe o link do lembrete (é do profissional)
+  const pv = require('../server/agenda').view(db.prepare('SELECT * FROM appointments WHERE id = ?').get(a.id), 'patient');
+  assert.equal(pv.wa_reminder, null);
+});

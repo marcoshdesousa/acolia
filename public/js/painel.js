@@ -720,12 +720,17 @@
     const dateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' });
     const unread = Number($('[data-unread]')?.textContent || 0);
     const P = fin?.period;
-    const apptRow = (a) => `<a class="hm-appt" href="#agenda">
+    const WA_IC = '<svg viewBox="0 0 24 24"  aria-hidden="true"><path fill="currentColor" d="M12 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+    const remindRow = (a) => (a.wa_reminder ? `<button type="button" class="hm-wa ${a.wa_reminder.sent_at ? 'sent' : ''}" data-wa-remind="${a.id}" title="${a.wa_reminder.sent_at ? 'Lembrete enviado (mandar de novo)' : 'Enviar lembrete no WhatsApp'}" aria-label="Enviar lembrete no WhatsApp para ${esc(a.patient.name)}">${WA_IC}</button>` : '');
+    const apptRow = (a) => `<div class="row" style="gap:8px;flex-wrap:nowrap"><a class="hm-appt grow" style="min-width:0" href="#agenda">
         <b class="hm-time">${esc(a.time)}${a.date !== todayStr ? `<small>${esc(a.date.split('-').reverse().slice(0, 2).join('/'))}</small>` : ''}</b>
         ${avatar(a.patient.name, a.patient.photo, 'sm')}
         <span class="grow" style="min-width:0"><b>${esc(a.patient.name)}</b><small class="muted">${a.modality === 'presencial' ? 'Presencial' : 'Online'} · ${a.minutes} min${a.status !== 'confirmada' ? ' · <span class="hm-warn">esperando</span>' : ''}</small></span>
-        ${a.can?.enter_call && a.call_code ? `<span class="btn sm">Entrar</span>` : '<span class="muted" aria-hidden="true">›</span>'}</a>`;
+        ${a.can?.enter_call && a.call_code ? `<span class="btn sm">Entrar</span>` : '<span class="muted" aria-hidden="true">›</span>'}</a>${remindRow(a)}</div>`;
     const todo = [];
+    // Versão 3.7: consultas de hoje e de amanhã ainda sem lembrete no WhatsApp
+    const toRemind = live.filter((a) => a.wa_reminder && !a.wa_reminder.sent_at && (a.wa_reminder.today || a.wa_reminder.tomorrow));
+    if (toRemind.length) todo.push(`<a href="#" data-wa-first>${WA_IC}<span><b>${toRemind.length}</b> lembrete${toRemind.length === 1 ? '' : 's'} para enviar no WhatsApp (consultas de hoje e amanhã)</span></a>`);
     if (unread) todo.push(`<a href="#conversas">${ICONS.chat}<span><b>${unread}</b> mensage${unread === 1 ? 'm nova' : 'ns novas'}</span></a>`);
     if (waiting.length) todo.push(`<a href="#agenda">${ICONS.calendar}<span><b>${waiting.length}</b> consulta${waiting.length === 1 ? '' : 's'} esperando confirmação</span></a>`);
     if (qa?.total) todo.push(`<a href="#perfil/perguntas">${ICONS.qa || ICONS.chat}<span><b>${qa.total}</b> pergunta${qa.total === 1 ? '' : 's'} de pacientes para responder</span></a>`);
@@ -754,8 +759,32 @@
           <a class="small" href="#perfil/desempenho">Ver desempenho do perfil ›</a></div>
       </div>
       <p class="small muted center" style="margin-top:14px"><a href="#profissionais">Ver outros profissionais da Acolia</a></p>`;
+    // Lembrete no WhatsApp (Início): o botão de cada consulta e o atalho de "Para você ver"
+    box.querySelectorAll('[data-wa-remind]').forEach((b) => b.addEventListener('click', () => { const a = live.find((x) => x.id === Number(b.dataset.waRemind)); window.AcoliaAgenda.sendWaReminder(a).then(() => setTimeout(() => renderHome().catch(() => {}), 600)); }));
+    $('[data-wa-first]', box)?.addEventListener('click', (e) => { e.preventDefault(); window.AcoliaAgenda.sendWaReminder(toRemind[0]).then(() => setTimeout(() => renderHome().catch(() => {}), 600)); });
     $('[data-home-link]', box)?.addEventListener('click', () => { copyText(`${location.origin}/${me.slug || ''}`); toast('Link copiado! Cole no Instagram ou no WhatsApp.'); });
     $('[data-home-book]', box)?.addEventListener('click', () => setTimeout(() => $('[data-appts] [data-pro-book], [data-appts] .btn')?.focus(), 300));
+  }
+
+  // Versão 3.7: aviso "Envie um lembrete para o seu paciente" (1 dia antes) → confirma e abre o WhatsApp
+  async function openReminder(id) {
+    let a;
+    try { a = await api(`/api/agenda/appointments/${id}`); } catch (e) { toast(e.message, 'error'); return; }
+    if (!a.wa_reminder) { toast('Esta consulta não está mais marcada.', 'error'); return; }
+    const v = await modal({
+      title: `Lembrete para ${a.patient.name.split(' ')[0]}`,
+      html: `<p class="small muted" style="margin-top:0">Consulta ${a.modality === 'presencial' ? 'presencial' : 'online'} · ${esc(a.when)}</p>
+        <div class="wa-preview">${esc(a.wa_reminder.text)}</div>
+        <p class="small muted">O WhatsApp abre com essa mensagem pronta para o paciente. É só tocar em enviar.</p>
+        <a class="btn wa-btn block" href="${esc(a.wa_reminder.url)}" target="_blank" rel="noopener" data-wa-go>Abrir o WhatsApp</a>`,
+      // Link de verdade (abre o WhatsApp no próprio toque, até no iPhone) e marca como enviado
+      onOpen: (dlg) => dlg.querySelector('[data-wa-go]').addEventListener('click', () => {
+        api(`/api/agenda/appointments/${a.id}/reminded`, { method: 'POST' }).then(() => window.AcoliaAgenda.refreshAll()).catch(() => {});
+        setTimeout(() => dlg.querySelector('[data-dlg-close]')?.click(), 300);
+      }),
+      actions: [{ label: 'Agora não', class: 'secondary' }],
+    });
+    void v;
   }
 
   // ---------- Rotas ----------
@@ -804,6 +833,7 @@
     if (v === 'verpro' && arg) showPro(Number(arg));
     if (v === 'agenda') {
       agendaPro.load();
+      if (arg === 'lembrete' && arg2) { history.replaceState(null, '', '#agenda'); openReminder(Number(arg2)); }
       if (sub === 'google' && !isSec && !calFeedMounted) { calFeedMounted = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'professional' }); }
     }
     if (v === 'chamadas') { callsPage?.load(); renderCallsNew(); loadCalls().catch((e) => toast(e.message, 'error')); }

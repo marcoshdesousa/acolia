@@ -729,13 +729,43 @@ function canDo(a, role) {
 }
 
 // role 'secretary' (versão 1.1.3): vê como o profissional, mas sem entrar na chamada
+// ---------- Versão 3.7: lembrete pelo WhatsApp (o profissional ou a secretária manda, com a mensagem pronta) ----------
+// Sem API paga: é um link wa.me para o WhatsApp do paciente, já com o texto. Só para consultas marcadas que ainda vão
+// acontecer. "wa_reminded_at" guarda quando alguém tocou em "Enviar lembrete" (para não pedir de novo).
+try { db.exec('ALTER TABLE appointments ADD COLUMN wa_reminded_at TEXT'); } catch { /* já existe */ }
+const SITE = () => (process.env.SITE_URL || 'https://acolia.onrender.com').replace(/\/+$/, '');
+function waPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length === 10 || d.length === 11) d = `55${d}`;
+  return d.length >= 12 && d.length <= 13 ? d : '';
+}
+function waReminder(a, pro, pat) {
+  if (a.status !== 'confirmada' || ms(a.start_at) <= now()) return null;
+  const phone = waPhone(pat.phone);
+  if (!phone) return null;
+  const t = ms(a.start_at);
+  const day = localDate(t);
+  const today = localDate(now());
+  const [, m, d] = day.split('-');
+  const wd = new Date(`${day}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+  const when = day === today ? `hoje, ${d}/${m}` : day === addDays(today, 1) ? `amanhã, ${wd}, ${d}/${m}` : `${/^(sábado|domingo)/.test(wd) ? 'no' : 'na'} ${wd}, ${d}/${m}`;
+  const tipo = a.modality === 'presencial' ? 'presencial' : 'online';
+  const loc = a.modality === 'presencial' ? clinicOf(pro, a.address_idx || 0) : null;
+  const place = loc ? ` Local: ${[loc.name, loc.address].filter(Boolean).join(', ')}.` : '';
+  const link = `${SITE()}/app${a.conversation_id ? `#chat/${a.conversation_id}` : ''}`;
+  const first = String(pat.name || '').trim().split(/\s+/)[0] || '';
+  const text = `Olá, ${first}! Passando para lembrar da sua consulta ${tipo} com ${pro.name} ${when}, às ${hhmm(localMin(t))}.${place} Veja os detalhes da sua consulta na Acolia: ${link}`;
+  return { url: `https://wa.me/${phone}?text=${encodeURIComponent(text)}`, text, sent_at: a.wa_reminded_at || null, tomorrow: day === addDays(today, 1), today: day === today };
+}
+
 function view(a, role) {
   if (role === 'secretary') {
     const v = view(a, 'professional');
     return { ...v, call_code: null, can: { ...v.can, enter_call: false }, secretary: true };
   }
   const pro = getPro(a.professional_id);
-  const pat = db.prepare('SELECT id, name, handle, photo FROM patients WHERE id = ?').get(a.patient_id);
+  const pat = db.prepare('SELECT id, name, handle, photo, phone FROM patients WHERE id = ?').get(a.patient_id);
   const call = a.call_id ? db.prepare('SELECT patient_code, status, is_group FROM calls WHERE id = ?').get(a.call_id) : null;
   // Em grupo: cada paciente tem o próprio código de entrada (o profissional entra por qualquer um deles)
   if (call?.is_group) call.patient_code = db.prepare('SELECT code FROM call_guests WHERE appointment_id = ?').get(a.id)?.code || null;
@@ -745,6 +775,8 @@ function view(a, role) {
     professional: { id: pro.id, name: pro.name, photo: pro.photo, profession: pro.profession },
     patient: { id: pat.id, name: pat.name, handle: pat.handle || '', photo: pat.photo },
     conversation_id: a.conversation_id,
+    // Lembrete pelo WhatsApp: só o profissional (e a secretária, que usa esta mesma visão)
+    wa_reminder: role === 'professional' ? waReminder(a, pro, pat) : null,
     start_at: a.start_at,
     end_at: a.end_at,
     when: fmtWhen(t0),
@@ -786,6 +818,6 @@ module.exports = {
   now, iso, ms, localDate, localMin, fromLocal, hhmm, parseHHMM, addDays, fmtWhen, dayLabel, dowOf,
   getPro, getAppt, duration, groupAllowed, groupMax, groupStarts, guestJoined, readiness, maxDate, pixDeadline, clinicOf, presencialOpen, priceFor, modalityChange, proCancelMin, sendLocation, announceConfirmed, weekStarts, autoPayment, slotsForDay, monthDays, nextAvailable, nextAvailableFor, patientDayTaken, assertFree, touch,
   ensureConversation, post, pushText, notifyBoth, setStatus, createCharge, confirmPaid, checkPayment, refund, refundLock,
-  openCall, closeCall, canEndCall, finishFromCall, sweep, canDo, view, onAccountGone,
+  openCall, closeCall, canEndCall, finishFromCall, sweep, canDo, view, onAccountGone, waReminder,
   _setNow(fn) { nowFn = fn || Date.now; touch(); },
 };

@@ -56,7 +56,11 @@ function run(G) {
     const title = kind === '1d' ? 'Lembrete: sua consulta é amanhã' : 'Lembrete: sua consulta é daqui a 1 hora';
     const push = require('./push');
     push.notify('patient', pat.id, { title, body: forPatient.charAt(0).toUpperCase() + forPatient.slice(1), url: `/app#chat/${a.conversation_id || ''}` });
-    push.notify('professional', pro.id, { title, body: forPro.charAt(0).toUpperCase() + forPro.slice(1), url: '/painel#agenda' });
+    // Versão 3.7: 1 dia antes, o aviso do profissional (e da secretária) chama para mandar o lembrete no WhatsApp
+    if (kind === '1d' && !a.wa_reminded_at && pat.phone) {
+      push.notify('professional', pro.id, { title: `Envie um lembrete para ${String(pat.name).split(' ')[0]}`,
+        body: `${forPro.charAt(0).toUpperCase() + forPro.slice(1)} Toque para mandar o lembrete no WhatsApp, com a mensagem pronta.`, url: `/painel#agenda/lembrete/${a.id}`, tag: `lembrete-${a.id}` });
+    } else push.notify('professional', pro.id, { title, body: forPro.charAt(0).toUpperCase() + forPro.slice(1), url: '/painel#agenda' });
   }
 }
 

@@ -2099,3 +2099,12 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .fd-more { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0 2px; }
 .fd-more > summary { cursor: pointer; font-weight: 700; }
 .fd-more[open] > summary { margin-bottom: 6px; }
+
+/* Versão 3.7: lembrete pelo WhatsApp */
+.btn.wa-btn { background: #1f8f52; background-image: none; border-color: #1f8f52; color: #fff; }
+.btn.wa-btn svg { vertical-align: -3px; }
+.btn.wa-btn.sent { background: transparent; color: #1f8f52; border-color: #bfe3cd; }
+.hm-wa { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1f8f52; color: #fff; border: 0; cursor: pointer; }
+.hm-wa.sent { background: #e3f2e9; color: #1f8f52; }
+.hm-wa svg { width: 18px; height: 18px; }
+.wa-preview { background: #e7f6ec; border-radius: 12px 12px 12px 2px; padding: 10px 12px; font-size: .92rem; line-height: 1.45; color: #1d2b25; white-space: pre-wrap; }

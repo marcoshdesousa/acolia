@@ -785,10 +785,21 @@
     toast(to === 'presencial' ? 'Pronto! A consulta agora é presencial.' : 'Pronto! A consulta agora é online.', '', { top: true });
   }
 
+  // Versão 3.7: abre o WhatsApp do paciente com o lembrete pronto e marca como enviado
+  // (o WhatsApp abre na hora do toque, antes de qualquer espera, para o celular não bloquear)
+  async function sendWaReminder(a) {
+    if (!a?.wa_reminder) return;
+    window.open(a.wa_reminder.url, '_blank', 'noopener');
+    try { await api(`/api/agenda/appointments/${a.id}/reminded`, { method: 'POST' }); } catch { /* o lembrete já abriu */ }
+    toast('WhatsApp aberto com o lembrete pronto. É só tocar em enviar.');
+    refreshAll();
+  }
+
   async function act(a, action) {
     try {
       switch (action) {
         case 'pay': payScreen(null, a); return;
+        case 'wa_remind': await sendWaReminder(a); return;
         case 'accept': await acceptAndPay(a); return;
         case 'reschedule': openBooking({ mode: 'reschedule', appt: a, onDone: (x) => { refreshAll(); if (x?.can?.calendar) askCalendar(x, true); } }); return;
         case 'calendar': await addToCalendar(a); return;
@@ -892,6 +903,8 @@
       if (c.send_pix) out.push(b('send_pix', `${ic('pix', 16)} Enviar chave Pix`, ''));
       if (c.approve) { out.push(b('approve', 'Pagamento aprovado', '')); out.push(b('reject', 'Pagamento não aprovado', 'ghost danger-text')); }
       if (c.refund_done) out.push(b('refund_done', 'Fiz o reembolso', ''));
+      // Versão 3.7: lembrete pelo WhatsApp do paciente, com a mensagem pronta (profissional e secretária)
+      if (a.wa_reminder) out.push(b('wa_remind', a.wa_reminder.sent_at ? `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg> Lembrete enviado · mandar de novo` : `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg> Lembrete no WhatsApp`, a.wa_reminder.sent_at ? 'secondary wa-btn sent' : 'wa-btn'));
       if (c.pro_cancel) out.push(b('pro_cancel', 'Não vou poder atender', 'ghost danger-text'));
       if (c.withdraw) out.push(b('withdraw', 'Cancelar agendamento', 'ghost tiny-link'));
       if (c.presence_check) { out.push(b('presence_yes', `${ic('check', 16)} Sim, aconteceu`, '')); out.push(b('presence_no', 'Não aconteceu')); }
@@ -1219,7 +1232,7 @@
   const onChange = (f) => listeners.add(f);
 
   window.AcoliaAgenda = {
-    setContext, openBooking, askRatings, takePending, resumeBooking, openDetail, locationHtml, payScreen, acceptAndPay, act, buttons, bindActions, chatCardHtml, previewText,
+    sendWaReminder, setContext, openBooking, askRatings, takePending, resumeBooking, openDetail, locationHtml, payScreen, acceptAndPay, act, buttons, bindActions, chatCardHtml, previewText,
     mountBar, refreshBar, openList, loadUpcoming, findAppt, onChange, refreshAll, countdown, policyHtml, badge, STATUS,
     get cache() { return cache; },
   };

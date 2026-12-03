@@ -1049,7 +1049,7 @@ test('lembretes: 1 dia antes (se marcou antes) e 1 hora antes, para o paciente e
   await L.cl.post(`/api/agenda/appointments/${b.data.id}/send-pix`);
   assert.equal((await L.cl.post(`/api/agenda/appointments/${b.data.id}/manual-result`, { approved: true })).data.status, 'confirmada');
   const start = Date.parse(sl[0].start);
-  const mine = () => sent.filter((m) => /Lucas|Laura/.test(m.body) && /^Lembrete/.test(m.title));
+  const mine = () => sent.filter((m) => /Lucas|Laura/.test(m.body) && /^(Lembrete|Envie um lembrete)/.test(m.title));
   sent.length = 0;
   // 1 dia antes
   clock = start - 24 * 60 * 60e3 + 60e3;
@@ -1058,6 +1058,8 @@ test('lembretes: 1 dia antes (se marcou antes) e 1 hora antes, para o paciente e
   assert.equal(m.length, 2, 'paciente e profissional, uma vez só');
   assert.ok(m.some((x) => x.role === 'patient' && /^Você tem uma consulta online com Laura Lembra Melo amanhã/.test(x.body)));
   assert.ok(m.some((x) => x.role === 'professional' && x.id === L.id && /paciente Lucas Lembra Rocha amanhã/.test(x.body)));
+  // Versão 3.7: o aviso do profissional chama para mandar o lembrete no WhatsApp (abre a consulta no painel)
+  assert.ok(m.some((x) => x.role === 'professional' && x.title === 'Envie um lembrete para Lucas' && /WhatsApp/.test(x.body) && x.url === `/painel#agenda/lembrete/${b.data.id}`));
   // 1 hora antes
   sent.length = 0;
   clock = start - 59 * 60e3;
