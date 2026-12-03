@@ -719,6 +719,13 @@ function notifOut(n) {
     const c = n.comment_id ? db.prepare('SELECT body FROM post_comments WHERE id = ?').get(n.comment_id) : null;
     text = `${a.name} comentou: ${c ? c.body.slice(0, 80) : ''}`;
     showActor = true;
+  } else if (n.type === 'qa_question' || n.type === 'qa_answer') {
+    // Perguntas e respostas (versão 3.0)
+    const q = n.question_id ? db.prepare('SELECT id, title FROM qa_questions WHERE id = ?').get(n.question_id) : null;
+    text = n.type === 'qa_question' ? `Nova pergunta de paciente: ${q ? q.title.slice(0, 90) : ''}` : `${a ? a.name : 'Um profissional'} respondeu a sua pergunta: ${q ? q.title.slice(0, 80) : ''}`;
+    showActor = n.type === 'qa_answer';
+    return { id: n.id, type: n.type, text, created_at: n.created_at, read: !!n.read_at, actor: showActor && a ? a : null, post: null,
+      url: q ? (n.type === 'qa_question' ? '/painel#atendimento/perguntas' : `/app#perguntas/${q.id}`) : null };
   } else text = 'Nova atividade.';
   const post = n.post_id ? db.prepare('SELECT id, image FROM posts WHERE id = ?').get(n.post_id) : null;
   return {

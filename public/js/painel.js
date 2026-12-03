@@ -698,6 +698,12 @@
       // Seu desempenho e avaliações (versão 2.7): carrega toda vez que abre (os números mudam)
       if (!isSec && window.AcoliaReviews) { AcoliaReviews.mountStats($('[data-stats-card]')); AcoliaReviews.mountProReviews($('[data-reviews-card]')); }
     }
+    // Perguntas de pacientes (versão 3.0): cartão em Consultas; #atendimento/perguntas[/id] abre a tela de responder
+    if (v === 'atendimento' && !isSec) {
+      const refreshQa = () => window.AcoliaQA?.renderProCard($('[data-qa-card]'), (o) => window.AcoliaQA.openPro({ ...o, onDone: refreshQa }));
+      refreshQa();
+      if (arg === 'perguntas') { const qid = location.hash.split('/')[2] || null; history.replaceState(null, '', '#atendimento'); window.AcoliaQA?.openPro({ id: qid, onDone: refreshQa }); }
+    }
     if (v === 'atendimento' && !isSec && !calFeedMounted) { calFeedMounted = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'professional' }); }
     if (v === 'atendimento') { agendaPro.load(); loadCalls().catch((e) => toast(e.message, 'error')); loadMyPatients().catch((e) => toast(e.message, 'error')); }
     if (v === 'conversas') {

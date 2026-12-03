@@ -291,7 +291,8 @@
       ${p.locked ? `<div class="notice info" style="margin-top:16px">${ic('lock')} Crie sua conta grátis para ver valores, sessões, a localização, todas as fotos (e ampliar) e para mandar mensagem.
         <div class="row" style="margin-top:10px"><a class="btn sm" href="${signup}">Criar conta grátis</a><a class="btn secondary sm" href="/entrar?next=${encodeURIComponent(next || '/app#perfil/' + p.id)}">Já tenho conta</a></div></div>` : ''}
       <div class="grid-2" style="margin-top:16px;align-items:start" data-values-anchor>${values}${location}</div>
-      <div style="margin-top:16px" data-reviews-slot="${p.id}"></div>`;
+      <div style="margin-top:16px" data-reviews-slot="${p.id}"></div>
+      <div style="margin-top:16px" data-qa-slot="${p.id}" data-name="${esc(p.name)}"></div>`;
   }
 
   // Fotos do perfil (até 4): tocar amplia

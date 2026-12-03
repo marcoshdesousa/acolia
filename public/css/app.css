@@ -1935,3 +1935,51 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .footer-social a { display: inline-flex; width: 18px; height: 18px; color: currentColor; opacity: .45; transition: opacity .15s; }
 .footer-social a:hover, .footer-social a:focus-visible { opacity: .85; }
 .footer-social svg { width: 100%; height: 100%; }
+
+/* Versão 3.0: perguntas e respostas (páginas abertas) */
+.seo-qa-search { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 12px; }
+.seo-qa-search input, .seo-qa-search select { min-width: 0; }
+@media (max-width: 560px) { .seo-qa-search { grid-template-columns: 1fr 1fr; } .seo-qa-search input { grid-column: 1 / -1; } }
+.seo-qa-item { position: relative; display: grid; gap: 4px; padding: 14px 16px; }
+.seo-qa-item h3 { margin: 0; font-size: 1.05rem; color: #22332f; }
+.seo-qa-foot { display: flex; align-items: center; gap: 8px; color: #2e5a4f; }
+.seo-qa-faces { display: inline-flex; }
+.seo-qa-faces img, .seo-qa-faces i { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; margin-left: -6px; background: #e7efeb; display: inline-grid; place-items: center; font-style: normal; font-size: .7rem; font-weight: 800; }
+.seo-qa-faces > :first-child { margin-left: 0; }
+.seo-pages { display: flex; gap: 10px; align-items: center; justify-content: center; }
+.seo-qa-how ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.seo-qa-how h2 { margin: 0; font-size: 1.1rem; }
+.seo-q-body { margin: 8px 0 0; font-size: 1.02rem; }
+.seo-ans-title { font-size: 1.15rem; margin: 6px 0 0; }
+.seo-ans { display: grid; gap: 10px; padding: 16px; }
+.seo-ans-pro { display: flex; gap: 12px; align-items: center; color: inherit; text-decoration: none; }
+.seo-ans-pro img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
+.seo-ans-text { line-height: 1.55; }
+.seo-ok { color: #2e7cd6; font-size: .85rem; }
+.seo-helpful.on { background: #e7efeb; border-color: #2e5a4f; }
+
+/* Versão 3.0: perguntas e respostas (app) */
+.qa-head { margin-bottom: 10px; }
+.qa-list { display: grid; gap: 10px; }
+.qa-item { display: grid; gap: 4px; padding: 14px 16px; text-decoration: none; color: inherit; text-align: left; font: inherit; border: 1px solid var(--line, #e3e8e6); cursor: pointer; width: 100%; }
+.qa-title { font-size: 1.02rem; color: #22332f; }
+.qa-foot { display: flex; align-items: center; gap: 8px; color: #2e5a4f; }
+.qa-faces { display: inline-flex; }
+.qa-faces img, .qa-faces i { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; margin-left: -6px; background: #e7efeb; display: inline-grid; place-items: center; font-style: normal; font-size: .7rem; font-weight: 800; }
+.qa-faces > :first-child { margin-left: 0; }
+.qa-search { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 10px; margin: 12px 0; }
+.qa-search input, .qa-search select { min-width: 0; }
+@media (max-width: 560px) { .qa-search { grid-template-columns: 1fr auto; } .qa-search input { grid-column: 1 / -1; } }
+.qa-ask { margin: 4px 0 14px; }
+.qa-q { display: grid; gap: 8px; }
+.qa-q-title { font-size: 1.35rem; margin: 0; line-height: 1.25; }
+.qa-ans-title { font-size: 1.1rem; margin: 16px 0 8px; }
+.qa-ans { display: grid; gap: 10px; padding: 16px; }
+.qa-ans-pro { display: flex; gap: 12px; align-items: center; color: inherit; text-decoration: none; }
+.qa-ans-text { line-height: 1.55; }
+.qa-help.on { background: #e7efeb; border-color: #2e5a4f; }
+.qa-similar { display: grid; gap: 8px; background: #f3f6f4; border-radius: 14px; padding: 10px; }
+.qa-snip { color: #3d4f4a; }
+.qa-home { display: grid; gap: 12px; }
+.qa-home h2 { margin: 0; }
+.qa-home .btn { justify-self: start; }

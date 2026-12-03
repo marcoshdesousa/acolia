@@ -8,7 +8,7 @@
   const { $, $$, esc, api, toast, avatar, fmtTime, fmtDay, fmtShort, confirmDialog, shrinkImage, modal } = window.Acolia;
   const root = $('[data-view="mensagens"]');
   if (!root) return;
-  const panes = { suporte: $('[data-msg-pane="suporte"]', root), todos: $('[data-msg-pane="todos"]', root), avisos: $('[data-msg-pane="avisos"]', root), avaliacoes: $('[data-msg-pane="avaliacoes"]', root) };
+  const panes = { suporte: $('[data-msg-pane="suporte"]', root), todos: $('[data-msg-pane="todos"]', root), avisos: $('[data-msg-pane="avisos"]', root), avaliacoes: $('[data-msg-pane="avaliacoes"]', root), perguntas: $('[data-msg-pane="perguntas"]', root) };
   let current = null; // conversa de suporte aberta
   let filter = '';
 
@@ -20,6 +20,29 @@
     if (name === 'todos') renderBroadcast();
     if (name === 'avisos') loadNotices();
     if (name === 'avaliacoes') loadReviews();
+    if (name === 'perguntas') loadQa();
+  }
+
+  // ---------- Perguntas e respostas (versão 3.0): esconder pergunta ou resposta ----------
+  async function loadQa() {
+    const box = panes.perguntas;
+    box.innerHTML = '<div class="spinner"></div>';
+    let d;
+    try { d = await api('/api/admin/qa'); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    box.innerHTML = `<p class="small muted">As perguntas aparecem para todos sem o nome do paciente (aqui você vê quem perguntou). Esconda o que for ofensivo, propaganda ou tiver dados pessoais. ${d.blocked ? `<b>${d.blocked}</b> pergunta(s) com sinal de crise não foram publicadas (a pessoa recebeu o CVV 188 e o SAMU 192).` : ''} <a href="/perguntas" target="_blank" rel="noopener">Ver a página pública</a></p>
+      <div class="rv-list">${d.items.length ? d.items.map((q) => `<div class="rv-item">
+          <div class="rv-head"><b>${esc(q.title)}</b>${q.hidden ? '<span class="badge">Escondida</span>' : ''}<span class="small muted">por ${esc(q.patient_name || '—')} · ${esc(q.area)}${q.specialty ? ` · ${esc(q.specialty)}` : ''}</span></div>
+          ${q.body ? `<p class="rv-text">${esc(q.body)}</p>` : ''}
+          <div class="row" style="gap:8px;margin:6px 0"><button type="button" class="btn sm ${q.hidden ? 'secondary' : 'danger'}" data-qa-hide="${q.id}" data-to="${q.hidden ? 0 : 1}">${q.hidden ? 'Mostrar pergunta' : 'Esconder pergunta'}</button></div>
+          ${q.answers.map((a) => `<div class="rv-reply"><b class="small">${esc(a.pro_name)} · ${esc(a.profession)}</b>${a.status !== 'publicada' ? ' <span class="badge">Escondida</span>' : ''}<p>${esc(a.body)}</p>
+            <button type="button" class="btn ghost sm" data-qa-ahide="${a.id}" data-to="${a.status !== 'publicada' ? 0 : 1}">${a.status !== 'publicada' ? 'Mostrar resposta' : 'Esconder resposta'}</button></div>`).join('')}
+        </div>`).join('') : '<p class="muted">Ainda não há perguntas.</p>'}</div>`;
+    $$('[data-qa-hide]', box).forEach((b) => b.addEventListener('click', async () => {
+      try { await api(`/api/admin/qa/${b.dataset.qaHide}/hidden`, { method: 'POST', body: { hidden: b.dataset.to === '1' } }); toast('Pronto ✓'); loadQa(); } catch (e) { toast(e.message, 'error'); }
+    }));
+    $$('[data-qa-ahide]', box).forEach((b) => b.addEventListener('click', async () => {
+      try { await api(`/api/admin/qa/answers/${b.dataset.qaAhide}/hidden`, { method: 'POST', body: { hidden: b.dataset.to === '1' } }); toast('Pronto ✓'); loadQa(); } catch (e) { toast(e.message, 'error'); }
+    }));
   }
 
   // ---------- Avaliações (versão 2.7): esconder comentário ofensivo ou com dados pessoais ----------
@@ -229,6 +252,6 @@
   }
   setTimeout(refreshBadge, 1500);
 
-  window.AcoliaAdminMessages = { show: (arg) => tab(['suporte', 'todos', 'avisos', 'avaliacoes'].includes(arg) ? arg : ($('[data-msg-tab].on', root)?.dataset.msgTab || 'suporte')) };
+  window.AcoliaAdminMessages = { show: (arg) => tab(['suporte', 'todos', 'avisos', 'avaliacoes', 'perguntas'].includes(arg) ? arg : ($('[data-msg-tab].on', root)?.dataset.msgTab || 'suporte')) };
   if (location.hash.startsWith('#mensagens')) setTimeout(() => window.AcoliaAdminMessages.show(location.hash.split('/')[1]), 800);
 })();

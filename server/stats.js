@@ -16,7 +16,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS profile_stats (
   PRIMARY KEY (professional_id, day, kind)
 )`);
 
-const KINDS = ['view', 'search', 'msg', 'book', 'maps'];
+const KINDS = ['view', 'search', 'msg', 'book', 'maps', 'qa']; // qa: viram as suas respostas (perguntas e respostas)
 const today = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // dia de Brasília
 // Quem já contou hoje (em memória; zera sozinho na virada do dia)
 let seenDay = today();

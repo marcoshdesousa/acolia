@@ -61,7 +61,7 @@ function rank(list) {
 }
 
 // ---------- HTML ----------
-function layout({ origin, path, title, desc, h1, lead = '', body = '', jsonld = [], noindex = false, crumbs = [] }) {
+function layout({ origin, path, title, desc, h1, lead = '', body = '', jsonld = [], noindex = false, crumbs = [], tail = '', cta = true }) {
   const canonical = `${origin}${path}`;
   const ld = [...jsonld];
   if (crumbs.length) {
@@ -100,13 +100,14 @@ function layout({ origin, path, title, desc, h1, lead = '', body = '', jsonld = 
     <h1 class="seo-h1">${escHtml(h1)}</h1>
     ${lead ? `<p class="seo-lead">${lead}</p>` : ''}
     ${body}
-    <section class="seo-cta card">
+    ${cta ? `<section class="seo-cta card">
       <h2>Encontre quem combina com você</h2>
       <p>Na Acolia você conversa com o profissional pelo chat, marca a consulta online ou presencial e paga com segurança. Criar a conta é grátis.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn" href="/cadastro-paciente">Criar conta grátis</a><a class="btn secondary" href="/">Fazer uma busca</a></div>
-    </section>
+    </section>` : ''}
   </main>
-  <footer class="seo-foot container"><p class="small muted">© Acolia · Cuidando de você por inteiro · <a href="/profissionais">Todas as profissões</a> · <a href="/politica-agendamento">Política de agendamento</a></p></footer>
+  <footer class="seo-foot container"><p class="small muted">© Acolia · Cuidando de você por inteiro · <a href="/profissionais">Todas as profissões</a> · <a href="/perguntas">Perguntas e respostas</a> · <a href="/politica-agendamento">Política de agendamento</a></p></footer>
+${tail}
 </body>
 </html>`;
 }
@@ -293,6 +294,88 @@ function profileSeo(p, origin) {
   return { head, body, description: `${singular(p.profession)}${p.registry ? ` (${p.registry})` : ''} em ${p.city} - ${p.state}${sp.length ? `. ${sp.slice(0, 4).join(', ')}` : ''}${r && r.count ? `. Nota ${r.avg.toFixed(1).replace('.', ',')} em ${r.count} avaliação(ões)` : ''}. Agende pela Acolia: online ou presencial.` };
 }
 
+// ---------- Perguntas e respostas (versão 3.0) ----------
+const QA = () => require('./qa');
+const dateBr = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' }); };
+const AREA_OPTS = () => require('./portals').publicList().map((p) => ({ key: p.key, area: p.area }));
+function qaSearchForm(q = '', portal = '') {
+  return `<form class="seo-qa-search card" action="/perguntas" method="get" role="search">
+      <input type="search" name="q" value="${escHtml(q)}" placeholder="Procure sua dúvida (ex.: ansiedade, dieta, dor nas costas)" aria-label="Procurar pergunta">
+      <select name="area" aria-label="Área"><option value="">Todas as áreas</option>${AREA_OPTS().map((a) => `<option value="${a.key}" ${a.key === portal ? 'selected' : ''}>${escHtml(a.area)}</option>`).join('')}</select>
+      <button class="btn" type="submit">Procurar</button>
+    </form>`;
+}
+function qaItemHtml(q) {
+  return `<article class="seo-qa-item card"><a class="seo-card-link" href="/perguntas/${escHtml(q.slug)}" aria-label="${escHtml(q.title)}"></a>
+      <div class="small muted">${escHtml(q.area)}${q.specialty ? ` · ${escHtml(q.specialty)}` : ''}</div>
+      <h3>${escHtml(q.title)}</h3>
+      <div class="seo-qa-foot small">${q.answers_count ? `<span class="seo-qa-faces">${q.answerers.map((a) => (a.photo ? `<img src="${escHtml(a.photo)}" alt="">` : `<i>${escHtml(a.name[0])}</i>`)).join('')}</span><b>${q.answers_count} resposta${q.answers_count === 1 ? '' : 's'} de profissionais</b>` : '<span class="muted">Aguardando resposta</span>'}</div>
+    </article>`;
+}
+const ASK = '<a class="btn" href="/app#perguntas/nova">Fazer uma pergunta</a>';
+function qaIndexPage(origin, { q = '', portal = '', page = 1 } = {}) {
+  const per = 20;
+  const r = QA().list({ q, portal, offset: (page - 1) * per, limit: per });
+  const filtered = !!(q || portal);
+  const area = (AREA_OPTS().find((a) => a.key === portal) || {}).area;
+  const pages = Math.ceil(r.total / per);
+  const qs = (p) => `/perguntas?${new URLSearchParams({ ...(q ? { q } : {}), ...(portal ? { area: portal } : {}), ...(p > 1 ? { pagina: p } : {}) })}`;
+  const body = `${qaSearchForm(q, portal)}
+    <div class="row between" style="gap:8px;flex-wrap:wrap"><p class="muted" style="margin:0">${r.total ? `${r.total} pergunta${r.total === 1 ? '' : 's'}${q ? ` sobre "${escHtml(q)}"` : ''}${area ? ` em ${escHtml(area.toLowerCase())}` : ''}` : filtered ? 'Nenhuma pergunta encontrada. Que tal fazer a sua?' : 'Ainda não há perguntas. Seja a primeira pessoa a perguntar!'}</p>${ASK}</div>
+    <section class="seo-list">${r.items.map(qaItemHtml).join('')}</section>
+    ${pages > 1 ? `<nav class="seo-pages">${page > 1 ? `<a class="btn secondary sm" href="${qs(page - 1)}">‹ Anteriores</a>` : ''}<span class="small muted">Página ${page} de ${pages}</span>${page < pages ? `<a class="btn secondary sm" href="${qs(page + 1)}">Mais perguntas ›</a>` : ''}</nav>` : ''}
+    <section class="card seo-qa-how"><h2>Como funciona</h2><ul>
+      <li><b>Pergunte sem se identificar:</b> ninguém vê quem fez a pergunta.</li>
+      <li><b>Profissionais de saúde respondem</b> com nome, profissão e registro. Toque no profissional para ver o perfil e marcar uma consulta.</li>
+      <li>As respostas são informativas e <b>não substituem uma consulta</b>.</li>
+      <li>Em crise ou risco de vida, ligue para o <b>CVV 188</b> (24h, grátis) ou o <b>SAMU 192</b>.</li></ul></section>`;
+  return layout({ origin, path: '/perguntas', title: `Perguntas e respostas sobre saúde${q ? `: ${q}` : ''} — profissionais respondem | Acolia`,
+    desc: 'Dúvidas sobre saúde mental, alimentação e movimento respondidas por psicólogos, nutricionistas, fisioterapeutas e outros profissionais. Pergunte de forma anônima.',
+    h1: 'Perguntas e respostas', lead: 'Dúvidas de pacientes respondidas por profissionais de saúde. Pesquise, leia as respostas ou faça a sua pergunta: ela é anônima.',
+    body, noindex: filtered || page > 1 || !r.total, crumbs: [{ name: 'Acolia', path: '/' }, { name: 'Perguntas', path: '/perguntas' }] });
+}
+function qaPage(origin, key) {
+  const raw = QA().getQ(key);
+  if (!raw || raw.status !== 'publicada') return null;
+  const q = QA().questionOut(raw, { withAnswers: true });
+  const answered = q.answers.length > 0;
+  const related = QA().list({ q: raw.title, portal: raw.portal, limit: 7 }).items.filter((x) => x.id !== q.id).slice(0, 6);
+  const ansHtml = q.answers.map((a) => {
+    const p = a.professional;
+    return `<article class="seo-ans card" id="resposta-${a.id}">
+        <a class="seo-ans-pro" href="/${escHtml(p.slug)}">${p.photo ? `<img src="${escHtml(p.photo)}" alt="${escHtml(p.name)}" width="52" height="52">` : `<span class="seo-photo ini" style="width:52px;height:52px;font-size:1rem">${escHtml(p.name[0])}</span>`}
+          <span><b>${escHtml(p.name)}</b>${p.verified ? ' <span class="seo-ok" title="Verificado pela Acolia">✔</span>' : ''}<br><span class="small muted">${escHtml(singular(p.profession))}${p.registry ? ` · ${escHtml(p.registry)}` : ''}${p.city ? ` · ${escHtml(p.city)} - ${escHtml(p.state)}` : ''}</span>
+          ${p.rating && p.rating.count ? `<br><span class="small"><span style="color:#e0a526">★</span> ${p.rating.avg.toFixed(1).replace('.', ',')} (${p.rating.count})</span>` : ''}</span></a>
+        <div class="seo-ans-text">${escHtml(a.body).replace(/\n/g, '<br>')}</div>
+        <div class="row between" style="gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn secondary sm seo-helpful" data-helpful="${a.id}">👍 Me ajudou <b>${a.helpful || ''}</b></button>
+          <a class="btn sm" href="/${escHtml(p.slug)}">Ver perfil e agendar</a></div>
+        <div class="small muted">Respondida em ${dateBr(a.created_at)}</div>
+      </article>`;
+  }).join('');
+  const body = `<article class="seo-q card"><div class="small muted">${escHtml(q.area)}${q.specialty ? ` · ${escHtml(q.specialty)}` : ''} · perguntada em ${dateBr(q.created_at)} por um paciente (anônimo)</div>
+      ${q.body ? `<p class="seo-q-body">${escHtml(q.body).replace(/\n/g, '<br>')}</p>` : ''}</article>
+    <h2 class="seo-ans-title">${answered ? `${q.answers.length} resposta${q.answers.length === 1 ? '' : 's'} de profissionais` : 'Ainda sem resposta'}</h2>
+    ${answered ? ansHtml : '<p class="muted">Os profissionais da área já foram avisados. Volte em breve.</p>'}
+    <p class="small muted">As respostas são informativas e não substituem uma consulta. Em crise ou risco de vida, ligue para o CVV 188 ou o SAMU 192.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${ASK}<a class="btn secondary" href="/perguntas">Ver outras perguntas</a><a class="btn ghost" href="/painel#atendimento/perguntas/${q.id}">Sou profissional: responder</a></div>
+    ${related.length ? `<section class="seo-links"><h2>Perguntas parecidas</h2><div class="seo-list">${related.map(qaItemHtml).join('')}</div></section>` : ''}`;
+  const ld = answered ? [{
+    '@context': 'https://schema.org', '@type': 'QAPage',
+    mainEntity: {
+      '@type': 'Question', name: q.title, text: q.body || q.title, answerCount: q.answers.length, dateCreated: q.created_at,
+      author: { '@type': 'Person', name: 'Paciente (anônimo)' },
+      ...(q.answers[0] ? { acceptedAnswer: { '@type': 'Answer', text: q.answers[0].body, upvoteCount: q.answers[0].helpful, dateCreated: q.answers[0].created_at, url: `${origin}/perguntas/${q.slug}#resposta-${q.answers[0].id}`, author: { '@type': 'Person', name: q.answers[0].professional.name, jobTitle: singular(q.answers[0].professional.profession), url: `${origin}/${q.answers[0].professional.slug}` } } } : {}),
+      suggestedAnswer: q.answers.slice(1).map((a) => ({ '@type': 'Answer', text: a.body, upvoteCount: a.helpful, dateCreated: a.created_at, url: `${origin}/perguntas/${q.slug}#resposta-${a.id}`, author: { '@type': 'Person', name: a.professional.name, jobTitle: singular(a.professional.profession), url: `${origin}/${a.professional.slug}` } })),
+    },
+  }] : [];
+  const tail = `<script>document.addEventListener('click',async(e)=>{const b=e.target.closest('[data-helpful]');if(!b)return;b.disabled=true;try{const r=await fetch('/api/qa/answers/'+b.dataset.helpful+'/helpful',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',credentials:'same-origin'});const d=await r.json();if(r.ok){b.querySelector('b').textContent=d.helpful||'';b.classList.toggle('on',d.voted);}}catch(_){}b.disabled=false;});</script>`;
+  return layout({ origin, path: `/perguntas/${q.slug}`, title: `${q.title} — ${answered ? 'profissionais respondem' : 'pergunta'} | Acolia`,
+    desc: answered ? `${q.answers[0].professional.name} (${singular(q.answers[0].professional.profession)}) responde: ${U.cleanText(q.answers[0].body, 150)}` : `Pergunta de paciente sobre ${q.area.toLowerCase()}: ${q.title}`,
+    h1: q.title, body, jsonld: ld, noindex: !answered, tail, cta: false,
+    crumbs: [{ name: 'Acolia', path: '/' }, { name: 'Perguntas', path: '/perguntas' }, { name: q.title.length > 50 ? `${q.title.slice(0, 50)}…` : q.title, path: `/perguntas/${q.slug}` }] });
+}
+
 // ---------- Mapa do site e robots ----------
 function sitemap(origin) {
   const urls = [{ loc: '/', pr: '1.0' }, { loc: '/profissionais', pr: '0.8' }];
@@ -304,6 +387,10 @@ function sitemap(origin) {
     for (const [k] of count(all, (p) => SP().toList(p.specialties))) urls.push({ loc: `/profissionais/${prof.slug}/especialidade/${slugify(k)}`, pr: '0.6' });
     for (const [k] of count(all.filter((p) => p.accepts_insurance), (p) => X().plans(p.insurance_plans))) urls.push({ loc: `/profissionais/${prof.slug}/plano/${slugify(k)}`, pr: '0.6' });
   }
+  // Perguntas com resposta (versão 3.0)
+  const qs = QA().forSitemap();
+  if (qs.length) urls.push({ loc: '/perguntas', pr: '0.7' });
+  for (const q of qs) urls.push({ loc: `/perguntas/${q.slug || 'pergunta'}-${q.id}`, pr: '0.6', mod: String(q.created_at || '').slice(0, 10) });
   for (const p of db.prepare(`SELECT slug, created_at FROM professionals p WHERE ${VISIBLE} AND p.slug IS NOT NULL`).all()) {
     urls.push({ loc: `/${p.slug}`, pr: '0.7', mod: String(p.created_at || '').slice(0, 10) });
   }
@@ -339,6 +426,17 @@ router.get('/sitemap.xml', (req, res) => {
   res.type('application/xml').send(sitemap(originOf(req)));
 });
 router.get('/profissionais', (req, res) => send(res, indexPage(originOf(req))));
+router.get('/perguntas', (req, res) => {
+  const portal = require('./portals').valid(req.query.area) ? req.query.area : '';
+  res.set('Cache-Control', 'public, max-age=120');
+  res.type('html').send(qaIndexPage(originOf(req), { q: U.cleanText(req.query.q, 100), portal, page: Math.max(1, Math.min(500, Number(req.query.pagina) || 1)) }));
+});
+router.get('/perguntas/:slug', (req, res, next) => {
+  const html = qaPage(originOf(req), req.params.slug);
+  if (!html) return next();
+  res.set('Cache-Control', 'public, max-age=120');
+  res.type('html').send(html);
+});
 router.get('/profissionais/:prof', (req, res, next) => {
   const prof = professionBySlug(req.params.prof);
   if (!prof) return next();

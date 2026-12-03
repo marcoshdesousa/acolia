@@ -39,6 +39,8 @@
         <div data-chat></div>
       </section>
 
+      <section data-view="perguntas" class="narrow hidden" style="max-width:720px" data-qa-root></section>
+
       <section data-view="config" class="narrow hidden" style="max-width:560px">
         <h1 style="font-size:1.5rem">Configurações</h1>
         <div class="card stack" data-calfeed-card style="margin-bottom:16px"></div>
@@ -92,6 +94,7 @@
     <nav class="bottom-nav icons" aria-label="Navegação">
       <a href="#buscar" data-nav="buscar" title="Profissionais" aria-label="Profissionais"><span data-i="therapist"></span></a>
       <a href="#chat" data-nav="chat" title="Mensagens" aria-label="Mensagens"><span data-i="chat"></span><span class="nav-badge" data-unread></span></a>
+      <a href="#perguntas" data-nav="perguntas" title="Perguntas" aria-label="Perguntas e respostas"><span data-i="qa"></span></a>
       <a href="#config" data-nav="config" title="Configurações" aria-label="Configurações"><span data-i="gear"></span></a>
     </nav>
   </div>
@@ -103,6 +106,7 @@
   <script src="/js/profile-view.js"></script>
   <script src="/js/reviews.js"></script>
   <script src="/js/calendar-feed.js"></script>
+  <script src="/js/qa.js"></script>
   <script src="/js/clinic-view.js"></script>
   <script src="/js/social.js"></script>
   <script src="/js/voice.js"></script>
@@ -208,7 +212,7 @@
         }
         return;
       }
-      const v = ['buscar', 'perfil', 'chat', 'config'].includes(view) ? view : 'buscar'; // clínicas: fora por enquanto
+      const v = ['buscar', 'perfil', 'chat', 'perguntas', 'config'].includes(view) ? view : 'buscar'; // clínicas: fora por enquanto
       if (v === 'buscar') backTo = '#' + v;
       if (v === 'config' && !window.__calFeed) { window.__calFeed = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'patient' }); } // Google Agenda (versão 2.8)
       $$('[data-view]').forEach((s) => s.classList.toggle('hidden', s.dataset.view !== v));
@@ -233,6 +237,7 @@
           AcoliaProfile.bindPhotos($('[data-profile]'));
         } catch (e) { $('[data-profile]').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
       }
+      if (v === 'perguntas') window.AcoliaQA?.mountPatient($('[data-qa-root]'), { arg: arg || '', profileHref: (p) => '#perfil/' + p.id }); // perguntas e respostas (versão 3.0)
       if (v === 'chat') {
         if (arg === 'suporte') { if (!chat.current?.support) chat.openSupport(); } else if (arg && chat.current?.id !== Number(arg)) chat.open(Number(arg)); // Suporte Acolia: #…/suporte
         if (!arg && chat.current) chat.close();

@@ -797,7 +797,7 @@
           <div class="grow"><div><b>📣 Aviso da Acolia</b></div><div class="aviso-txt">${esc(n.text)}</div><small class="muted">${esc(timeAgo(n.created_at))}</small></div>
           ${n.notice?.image ? `<img src="${esc(n.notice.image)}" alt="" class="notif-thumb">` : ''}
         </li>` : `
-        <li class="${n.read ? '' : 'unread'}" ${n.post ? `data-open-post="${n.post.id}"` : ''}>
+        <li class="${n.read ? '' : 'unread'}" ${n.post ? `data-open-post="${n.post.id}"` : ''} ${n.url ? `data-open-url="${esc(n.url)}"` : ''}>
           ${n.actor ? avatar(n.actor.name, n.actor.photo, 'sm') : `<span class="avatar sm notif-ic">${n.type === 'follow' ? ic('userPlus', 18) : '<span class="like-btn on" style="padding:0"><span class="mind" style="width:22px;height:22px"></span></span>'}</span>`}
           <div class="grow"><div>${esc(n.text)}</div><small class="muted">${esc(timeAgo(n.created_at))}</small></div>
           ${n.post ? `<img src="${esc(n.post.image)}" alt="" class="notif-thumb">` : ''}
@@ -812,6 +812,8 @@
             modal({ title: '📣 Aviso da Acolia', html: `${n.notice?.image ? `<img src="${esc(n.notice.image)}" alt="" style="width:100%;border-radius:12px;margin-bottom:10px">` : ''}<p style="white-space:pre-wrap;margin:0">${esc(n.text)}</p><p class="small muted">${esc(timeAgo(n.created_at))}</p>`, actions: [{ label: 'Ok' }] });
             return;
           }
+          const go = e.target.closest('[data-open-url]');
+          if (go) { dlg.querySelector('[data-dlg-close]')?.click(); location.href = go.dataset.openUrl; return; }
           const li = e.target.closest('[data-open-post]');
           if (li) { dlg.close(); dlg.remove(); openPost(Number(li.dataset.openPost)); }
         });

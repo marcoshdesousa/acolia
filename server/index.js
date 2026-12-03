@@ -27,6 +27,7 @@ function createApp() {
   require('./ratings'); // avaliações das consultas (tabela)
   require('./reviews'); // avaliações com comentário (colunas)
   require('./stats'); // estatísticas do perfil (tabela)
+  require('./qa'); // perguntas e respostas (tabelas)
   require('./booking'); // vários endereços e formas de pagamento das consultas (colunas)
   require('./profileExtras'); // gênero, planos de saúde, serviços e currículo (colunas)
   const { UPLOAD_DIR } = require('./upload');
@@ -111,6 +112,7 @@ function createApp() {
   app.use('/api/professional/finance', require('./routes/finance').router); // Financeiro (só o profissional)
   app.use(require('./calendarFeed').publicRouter); // Google Agenda: link de assinatura (versão 2.8)
   app.use('/api/calendar-feed', require('./calendarFeed').router);
+  app.use('/api/qa', require('./qa').router); // perguntas e respostas (versão 3.0)
   app.use('/api/professional/records', require('./records').router); // prontuário eletrônico (versão 2.8)
   app.use('/api/professional', require('./routes/professional').router);
   app.use('/api/chat', require('./routes/chat').router);

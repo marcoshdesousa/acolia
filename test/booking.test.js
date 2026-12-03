@@ -381,3 +381,70 @@ test('Google (SEO): robots, mapa do site, páginas de busca e perfil com dados e
   assert.match(r.text, /data-ssr/);
   assert.match(r.text, /rel="canonical"/);
 });
+
+test('perguntas e respostas: anônima, resposta do profissional, me ajudou, crise, regras e páginas do Google', async () => {
+  // Paciente pergunta (anônimo)
+  let r = await ana.post('/api/qa', { title: 'Ansiedade tem cura? Meu email é ana@teste.com', body: 'Sinto o coração acelerado no trabalho.', portal: 'psi', specialty: 'Ansiedade' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const qid = r.data.id;
+  assert.match(r.data.title, /\[e-mail removido\]/, 'tira o e-mail');
+  // Todos veem, sem saber quem perguntou
+  const anon = client();
+  r = await anon.get(`/api/qa/${qid}`);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.mine, false);
+  assert.equal(JSON.stringify(r.data).includes('Ana Lima'), false, 'o nome de quem perguntou não aparece');
+  r = await anon.get('/api/qa?q=ansiedade cura');
+  assert.ok(r.data.items.some((x) => x.id === qid), 'busca encontra');
+  // Sem conta não pergunta
+  assert.equal((await anon.post('/api/qa', { title: 'Pergunta sem conta nenhuma aqui' })).status, 401);
+  // Crise: não publica e mostra ajuda
+  r = await bia.post('/api/qa', { title: 'Estou pensando em me matar, o que faço?' });
+  assert.equal(r.status, 422);
+  assert.equal(r.data.crisis, true);
+  assert.match(r.data.error, /CVV 188/);
+  // Profissional vê na lista dele e responde
+  r = await C.cl.get('/api/qa/for-pro');
+  assert.ok(r.data.items.some((x) => x.id === qid));
+  r = await C.cl.post(`/api/qa/${qid}/answers`, { body: 'Curta demais' });
+  assert.equal(r.status, 400);
+  r = await C.cl.post(`/api/qa/${qid}/answers`, { body: 'A ansiedade tem tratamento e muita gente melhora bastante. Primeira consulta grátis, R$ 0!' });
+  assert.equal(r.status, 400, 'sem preço ou promoção');
+  r = await C.cl.post(`/api/qa/${qid}/answers`, { body: 'A ansiedade tem tratamento e muita gente melhora bastante com psicoterapia. Procure um profissional para uma avaliação individual.' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const aid = r.data.answers[0].id;
+  assert.equal(r.data.answers[0].professional.name, 'Clara Consultorio Reis', 'a resposta mostra quem respondeu');
+  assert.ok(r.data.answers[0].professional.slug);
+  // Me ajudou (tocar de novo desfaz); o próprio profissional não marca
+  r = await anon.post(`/api/qa/answers/${aid}/helpful`, {});
+  assert.equal(r.data.helpful, 1);
+  r = await anon.post(`/api/qa/answers/${aid}/helpful`, {});
+  assert.equal(r.data.helpful, 0);
+  assert.equal((await C.cl.post(`/api/qa/answers/${aid}/helpful`, {})).status, 400);
+  // Paciente vê nas "minhas perguntas"
+  r = await ana.get('/api/qa?mine=1');
+  assert.ok(r.data.items.some((x) => x.id === qid && x.mine));
+  // Perfil: respostas do profissional
+  r = await anon.get(`/api/qa/by-pro/${C.id}`);
+  assert.equal(r.data.total, 1);
+  // Páginas para o Google
+  const slug = (await anon.get(`/api/qa/${qid}`)).data.slug;
+  let page = await fetch(`${base}/perguntas/${slug}`);
+  let html = await page.text();
+  assert.equal(page.status, 200);
+  assert.match(html, /"@type":"QAPage"/);
+  assert.match(html, /Clara Consultorio Reis/);
+  assert.doesNotMatch(html, /Ana Lima/);
+  page = await fetch(`${base}/perguntas`);
+  assert.match(await page.text(), /Ansiedade tem cura/);
+  html = await (await fetch(`${base}/sitemap.xml`)).text();
+  assert.match(html, new RegExp(`/perguntas/${slug}<`));
+  // Equipe esconde
+  r = await admin.get('/api/admin/qa');
+  assert.ok(r.data.items.some((x) => x.id === qid && x.patient_name === 'Ana Lima Castro'), 'a equipe vê quem perguntou');
+  assert.equal(r.data.blocked, 1);
+  await admin.post(`/api/admin/qa/${qid}/hidden`, { hidden: true });
+  assert.equal((await anon.get(`/api/qa/${qid}`)).status, 404);
+  assert.equal((await ana.get(`/api/qa/${qid}`)).status, 200, 'quem perguntou ainda vê');
+  assert.equal((await fetch(`${base}/perguntas/${slug}`)).status, 404);
+});

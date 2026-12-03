@@ -162,6 +162,11 @@ router.get('/locations', (_req, res) => {
 });
 
 // ---------- Profissionais ----------
+// Perguntas e respostas (versão 3.0): a equipe esconde pergunta ou resposta
+router.get('/qa', (req, res) => res.json({ items: require('../qa').adminList(), blocked: require('../db').db.prepare('SELECT COUNT(*) n FROM qa_blocked').get().n }));
+router.post('/qa/:id/hidden', (req, res) => { require('../qa').setQuestionHidden(req.params.id, !!req.body.hidden); res.json({ ok: true }); });
+router.post('/qa/answers/:id/hidden', (req, res) => { require('../qa').setAnswerHidden(req.params.id, !!req.body.hidden); res.json({ ok: true }); });
+
 // Avaliações com comentário (versão 2.7): a equipe esconde comentário ofensivo ou com dados pessoais
 router.get('/reviews', (req, res) => res.json({ items: require('../reviews').forAdmin() }));
 router.post('/reviews/:id/hidden', (req, res) => res.json(require('../reviews').setHidden(req.params.id, !!req.body.hidden)));
