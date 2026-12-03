@@ -53,8 +53,10 @@
     </section>
 
     <section class="section" id="vitrine">
-      <div class="row between"><h2>Profissionais em destaque</h2></div>
-      <div data-catalog></div>
+      <div class="row between"><h2>Encontre profissionais e clínicas</h2></div>
+      <div class="subtabs find-tabs" role="tablist" aria-label="O que você procura"><button type="button" role="tab" class="on" data-find="pros">Profissionais</button><button type="button" role="tab" data-find="clinicas">Clínicas</button></div>
+        <div data-catalog></div>
+        <div data-clinics-find hidden></div>
     </section>
     <section class="section" data-qa-home hidden></section>
   </main>
@@ -88,6 +90,7 @@
   <script src="/js/specialties.js"></script>
   <script src="/js/catalog.js"></script>
   <script src="/js/qa.js"></script>
+  <script src="/js/clinic-view.js"></script>
   <script>
   (async function () {
     const { $, $$, api, ICONS, esc } = Acolia;
@@ -150,6 +153,17 @@
       profileHref: (p) => me.role === 'patient' ? `/app#perfil/${p.id}` : `/${p.slug || 'profissional?id=' + p.id}`,
       onMessage: (id) => { location.href = `/app#conversar/${id}`; },
     });
+  })();
+    (function () { const OPEN_CLINIC = { onOpen: (key) => { location.href = /^\d+$/.test(String(key)) ? `/clinica-perfil.html?id=${key}` : `/${key}`; } };
+    // Versão 3.11: "Profissionais | Clínicas" na busca
+    document.querySelectorAll('[data-find]').forEach((b) => b.addEventListener('click', () => {
+      const cl = b.dataset.find === 'clinicas';
+      document.querySelectorAll('[data-find]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
+      document.querySelector('[data-catalog]').hidden = cl;
+      const host = document.querySelector('[data-clinics-find]');
+      host.hidden = !cl;
+      if (cl) window.AcoliaClinics?.mountList(host, OPEN_CLINIC);
+    }));
   })();
   </script>
 </body>

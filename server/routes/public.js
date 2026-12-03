@@ -51,10 +51,15 @@ router.get('/clinics', (req, res) => {
   let rows = db.prepare(`SELECT * FROM clinics c WHERE ${C.VISIBLE_SQL}`).all();
   if (state) rows = rows.filter((c) => c.state === state);
   if (city) rows = rows.filter((c) => (c.city_norm || '').includes(city));
+  // Versão 3.11: filtro por área (a clínica pode atender várias)
+  const area = require('../portals').valid(req.query.area) ? req.query.area : '';
+  if (area) rows = rows.filter((c) => C.areasOf(c).includes(area));
   // O município da pessoa aparece primeiro
   const near = (c) => !!myCity && c.city_norm === myCity && (!me.state || c.state === me.state);
   rows.sort((a, b) => Number(near(b)) - Number(near(a)) || a.name.localeCompare(b.name, 'pt-BR'));
-  res.json({ items: rows.slice(0, 200).map((c) => ({ ...C.publicClinic(c, { loggedIn: logged }), near: near(c) })), state });
+  const T = require('../clinicTeam');
+  res.json({ items: rows.slice(0, 200).map((c) => ({ ...C.publicClinic(c, { loggedIn: logged }), near: near(c),
+    members: C.membersOf(c.id).length, rating: T.clinicRating(c.id) })), state });
 });
 router.get('/clinics/:key', (req, res) => {
   const C = require('../clinics');

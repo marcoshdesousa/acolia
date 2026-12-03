@@ -109,36 +109,55 @@
     } catch (e) { page.body.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   }
 
-  // Aba "Clínicas" (separada dos profissionais): filtro por estado e município; começa pelo lugar da pessoa
-  function mountList(host) {
+  // Versão 3.11: "Clínicas" na busca (página inicial e app): área, estado e município; cartões com as áreas, a nota e os profissionais.
+  // opts.onOpen(key): o que fazer ao tocar (página inicial: abre a página da clínica; app: abre por cima).
+  function mountList(host, opts = {}) {
     if (!host || host.dataset.mounted) return;
     host.dataset.mounted = '1';
-    fillList({ body: host });
+    fillList({ body: host }, opts);
   }
   // "Clínicas perto de você" em página cheia (link de fora)
   function openList() { fillList(fullPage('Clínicas perto de você')); }
-  async function fillList(page) {
-    page.body.innerHTML = `<p class="muted" style="margin-top:0">Escolha o estado e, se quiser, o município. As do seu município aparecem primeiro.</p>
-      <div class="grid-uf" style="margin-bottom:12px"><select data-cv-state aria-label="Estado"></select><input data-cv-city placeholder="Todos os municípios" aria-label="Município"></div>
+  const STAR_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.1 6.4 20l1.1-6.2L2.9 9.4l6.3-.9z"/></svg>';
+  async function fillList(page, opts = {}) {
+    let areas = [];
+    try { areas = ((await api('/api/config')).portals || []).map((p) => ({ key: p.key, name: p.area })); } catch { /* sem filtro de área */ }
+    page.body.innerHTML = `<div class="cf-filters">
+        <div class="ar-chips" role="group" aria-label="Área">${[{ key: '', name: 'Todas as áreas' }, ...areas].map((a) => `<button type="button" class="chip-btn ${a.key ? '' : 'on'}" data-cv-area="${a.key}">${esc(a.name)}</button>`).join('')}</div>
+        <div class="grid-uf"><select data-cv-state aria-label="Estado"></select><input data-cv-city placeholder="Todos os municípios" aria-label="Município"></div>
+      </div>
       <div data-cv-list><div class="spinner"></div></div>`;
     const st = $('[data-cv-state]', page.body);
     const ct = $('[data-cv-city]', page.body);
+    let area = '';
     let first = true;
     async function load() {
       const qs = new URLSearchParams();
       if (!first) { qs.set('state', st.value || 'todos'); if (ct.value.trim()) qs.set('city', ct.value.trim()); }
+      if (area) qs.set('area', area);
       const d = await api('/api/clinics?' + qs);
       if (first) { st.innerHTML = window.Acolia.ufOptions(d.state || '', 'Todos os estados'); window.Acolia.bindUfCity(st, ct); ct.value = ''; first = false; }
-      $('[data-cv-list]', page.body).innerHTML = d.items.length ? `<div class="clinic-list">${d.items.map((c) => `<button type="button" class="card clinic-item" data-cv-open="${c.slug || c.id}">
-          ${logoOf(c, 'md')}<span class="grow"><b>${esc(c.name)}${c.portal && window.Acolia.PORTAL_UI?.[c.portal] && document.documentElement.dataset.portal ? ` <span class="ptag ${esc(c.portal)}">${window.Acolia.PORTAL_UI[c.portal].short}</span>` : ''}</b><small class="muted">${esc(c.city)} - ${esc(c.state)}${c.near ? ' · perto de você' : ''}</small>
-          ${(c.areas || []).length ? `<small class="muted">${esc(c.areas.map((a) => a.name).join(' · '))}</small>` : c.has_doctors ? '<small class="muted">Também tem médicos</small>' : ''}</span><span class="muted" aria-hidden="true">›</span></button>`).join('')}</div>`
-        : '<div class="empty">Ainda não há clínicas cadastradas neste lugar.</div>';
+      const where = st.value ? (ct.value.trim() ? `${ct.value.trim()} - ${st.value}` : st.value) : 'todo o Brasil';
+      $('[data-cv-list]', page.body).innerHTML = d.items.length ? `<p class="small muted" style="margin:0 0 8px">${d.items.length} clínica${d.items.length === 1 ? '' : 's'} em ${esc(where)}</p>
+        <div class="cf-grid">${d.items.map((c) => `<button type="button" class="card cf-card" data-cv-open="${esc(c.slug || c.id)}">
+          <span class="cf-top">${logoOf(c, 'md')}<span class="grow" style="min-width:0"><b>${esc(c.name)}</b>
+            <small class="muted">${esc(c.city)} - ${esc(c.state)}${c.near ? ' · perto de você' : ''}</small>
+            ${c.rating ? `<small class="cf-rate">${STAR_IC}<b>${String(c.rating.avg.toFixed(1)).replace('.', ',')}</b> (${c.rating.count})</small>` : ''}</span></span>
+          ${(c.areas || []).length ? `<span class="cf-areas">${c.areas.map((a) => `<span class="badge">${esc(a.name)}</span>`).join('')}</span>` : ''}
+          <span class="cf-foot"><span class="small muted">${c.members ? `${c.members} profissiona${c.members === 1 ? 'l' : 'is'}` : 'Profissionais em breve'}</span><span class="btn sm secondary">Ver clínica</span></span>
+        </button>`).join('')}</div>`
+        : `<div class="empty">Ainda não há clínicas${area ? ' desta área' : ''} em ${esc(where)}. Tente outro lugar ou "Todos os estados".</div>`;
     }
     let t = null;
     const reload = () => { clearTimeout(t); t = setTimeout(() => load().catch(() => {}), 300); };
     st.addEventListener('change', reload);
     ct.addEventListener('input', reload);
-    page.body.addEventListener('click', (e) => { const b = e.target.closest('[data-cv-open]'); if (b) openClinic(b.dataset.cvOpen); });
+    page.body.addEventListener('click', (e) => {
+      const ab = e.target.closest('[data-cv-area]');
+      if (ab) { area = ab.dataset.cvArea; $$('[data-cv-area]', page.body).forEach((x) => x.classList.toggle('on', x === ab)); reload(); return; }
+      const b = e.target.closest('[data-cv-open]');
+      if (b) (opts.onOpen || openClinic)(b.dataset.cvOpen);
+    });
     load().catch((e) => { $('[data-cv-list]', page.body).innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
   }
 

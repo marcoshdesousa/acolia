@@ -771,3 +771,18 @@ test('LGPD (3.10): páginas legais, baixar meus dados (sem senha) e aceite dos t
   assert.equal(JSON.stringify(pr).includes('password_hash'), false);
   assert.equal((await fetch(base + '/api/meus-dados')).status, 401);
 });
+
+test('clínicas na busca (3.11): filtro por área, nota e número de profissionais', async () => {
+  const { db } = require('../server/db');
+  const U = require('../server/util');
+  db.prepare(`INSERT INTO clinics (code, password_hash, status, name, doc_type, doc, email, phone, state, city, city_norm, address, slug, subscription_until, areas)
+    VALUES ('CBUSCA311', ?, 'aprovado', 'Clínica Sorriso e Saúde', 'cnpj', '22333444000155', 'sorriso@example.com', '1133335555', 'SP', 'Campinas', 'campinas', 'Rua B, 2', 'clinica-sorriso-e-saude', '2099-01-01', 'odonto,med')`).run(U.hashPassword('x'));
+  const names = async (q) => (await client().get(`/api/clinics?state=todos${q}`)).data.items;
+  let it = await names('&area=odonto');
+  assert.ok(it.some((c) => c.name === 'Clínica Sorriso e Saúde'));
+  const c = it.find((x) => x.name === 'Clínica Sorriso e Saúde');
+  assert.deepEqual(c.areas.map((a) => a.key).sort(), ['med', 'odonto']);
+  assert.equal(typeof c.members, 'number');
+  it = await names('&area=nutri');
+  assert.ok(!it.some((x) => x.name === 'Clínica Sorriso e Saúde'), 'outra área não mostra');
+});

@@ -2142,3 +2142,17 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .cookie-note span { flex: 1; }
 .cookie-note a { font-weight: 700; color: inherit; }
 .cookie-note.above-nav { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+
+/* Versão 3.11: clínicas na busca */
+.find-tabs { max-width: 420px; }
+.cf-filters { display: grid; gap: 10px; margin-bottom: 12px; }
+.cf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.cf-card { display: grid; gap: 10px; text-align: left; padding: 14px; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.cf-card:hover { border-color: var(--primary); }
+.cf-top { display: flex; gap: 12px; align-items: center; }
+.cf-top b, .cf-top small { display: block; }
+.cf-top b { font-size: 1.02rem; }
+.cf-rate { display: inline-flex !important; align-items: center; gap: 3px; color: var(--text); margin-top: 2px; }
+.cf-rate svg { width: 14px; height: 14px; color: #e0a526; }
+.cf-areas { display: flex; flex-wrap: wrap; gap: 5px; }
+.cf-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
