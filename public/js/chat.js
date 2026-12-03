@@ -4,7 +4,7 @@
   // Símbolo do portal do profissional na conversa (Psi, Nutri, Fisio): mostra com que tipo de profissional a pessoa fala
   const ptag = (peer) => {
     const u = peer && peer.portal && window.Acolia.PORTAL_UI[peer.portal];
-    return u ? ` <span class="ptag ${peer.portal}" title="${u.name}"><img src="${u.symbol}" alt="">${u.short}</span>` : '';
+    return u ? ` <span class="ptag ${peer.portal}" title="${u.area}">${u.short}</span>` : '';
   };
   'use strict';
   const { $, $$, esc, api, ICONS, avatar, fmtTime, fmtDay, fmtShort, toast, modal, copyText, money } = window.Acolia;

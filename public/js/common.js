@@ -1205,7 +1205,7 @@
   // troca); profissional e clínica ficam no portal da conta. O portal atual vai no cookie acolia_portal
   // (o servidor filtra a vitrine, o feed e as clínicas por ele) e no <html data-portal> (cores do CSS).
   const PORTAL_UI = {
-    psi: { key: 'psi', name: 'Acolia Psi', short: 'Psi', area: 'Saúde mental', symbol: '/img/logo-simbolo.png', logo: '/img/logo-completo.png',
+    psi: { key: 'psi', name: 'Saúde mental', short: 'Saúde mental', area: 'Saúde mental', symbol: '/img/logo-simbolo.png', logo: '/img/logo-simbolo.png',
       who: 'Psicólogos, psicanalistas, terapeutas e psiquiatras', proHint: 'Psicólogo, psicanalista, psiquiatra…',
       eyebrow: 'Escuta · Equilíbrio · Evolução', title: 'Saúde mental ao seu alcance.',
       lead: 'Encontre psicólogos, psicanalistas e psiquiatras verificados. Converse pelo chat e faça sua consulta online por vídeo, com sigilo.',
@@ -1213,7 +1213,7 @@
         ['chat', 'Chat direto', 'Tire dúvidas e combine sua consulta direto com o profissional, sem precisar de WhatsApp.'],
         ['video', 'Consulta por vídeo', 'Atendimento online por vídeo ou voz, com privacidade, de onde você estiver.'],
         ['pin', 'Perto de você', 'Escolha um profissional perto de você ou de outro lugar.']] },
-    nutri: { key: 'nutri', name: 'Acolia Nutri', short: 'Nutri', area: 'Nutrição e alimentação', symbol: '/img/portal-nutri-simbolo.png', logo: '/img/portal-nutri.png',
+    nutri: { key: 'nutri', name: 'Nutrição', short: 'Nutrição', area: 'Nutrição e alimentação', symbol: '/img/logo-simbolo.png', logo: '/img/logo-simbolo.png',
       who: 'Nutricionistas, nutrólogos e alimentação saudável', proHint: 'Nutricionista, nutrólogo, chef saudável…',
       eyebrow: 'Sabor · Equilíbrio · Saúde', title: 'Nutrição para uma vida melhor.',
       lead: 'Encontre nutricionistas e nutrólogos verificados. Converse pelo chat e faça sua consulta online ou presencial.',
@@ -1221,7 +1221,7 @@
         ['chat', 'Chat direto', 'Tire dúvidas e combine sua consulta direto com o profissional, sem precisar de WhatsApp.'],
         ['video', 'Online ou presencial', 'Consulta por vídeo de onde você estiver ou no consultório.'],
         ['pin', 'Perto de você', 'Escolha um profissional perto de você ou de outro lugar.']] },
-    fisio: { key: 'fisio', name: 'Acolia Fisio', short: 'Fisio', area: 'Movimento e reabilitação', symbol: '/img/portal-fisio-simbolo.png', logo: '/img/portal-fisio.png',
+    fisio: { key: 'fisio', name: 'Fisioterapia e movimento', short: 'Fisio', area: 'Movimento e reabilitação', symbol: '/img/logo-simbolo.png', logo: '/img/logo-simbolo.png',
       who: 'Fisioterapia, Pilates, yoga e personal', proHint: 'Fisioterapeuta, Pilates, yoga, personal…',
       eyebrow: 'Movimento · Força · Bem-estar', title: 'Movimento para uma vida melhor.',
       lead: 'Encontre fisioterapeutas, instrutores de Pilates e yoga e personal trainers. Converse pelo chat e marque online ou presencial.',
@@ -1229,8 +1229,26 @@
         ['chat', 'Chat direto', 'Tire dúvidas e combine o atendimento direto com o profissional, sem precisar de WhatsApp.'],
         ['video', 'Online ou presencial', 'Atendimento por vídeo ou no consultório e estúdio.'],
         ['pin', 'Perto de você', 'Escolha um profissional perto de você ou de outro lugar.']] },
+    // Versão 3.4: médicos e dentistas (só com CRM / CRO). Não existe mais "portal" para quem usa o site:
+    // são ÁREAS, todas com a logo oficial da Acolia.
+    med: { key: 'med', name: 'Medicina', short: 'Medicina', area: 'Medicina', symbol: '/img/logo-simbolo.png', logo: '/img/logo-simbolo.png',
+      who: 'Médicos de todas as especialidades, com CRM', proHint: 'Clínico geral, ortopedista, pediatra…',
+      eyebrow: 'Cuidado · Confiança · Saúde', title: 'Cuidado médico ao seu alcance.',
+      lead: 'Encontre médicos de todas as especialidades, com CRM conferido. Converse pelo chat e marque online ou presencial.',
+      features: [['shield', 'Médicos verificados', 'CRM e carteirinha informados no cadastro e conferidos pela equipe.'],
+        ['chat', 'Chat direto', 'Tire dúvidas e combine sua consulta direto com o médico, sem precisar de WhatsApp.'],
+        ['video', 'Online ou presencial', 'Teleconsulta por vídeo ou no consultório.'],
+        ['pin', 'Perto de você', 'Escolha um médico perto de você ou de outro lugar.']] },
+    odonto: { key: 'odonto', name: 'Odontologia', short: 'Odonto', area: 'Odontologia', symbol: '/img/logo-simbolo.png', logo: '/img/logo-simbolo.png',
+      who: 'Dentistas de todas as especialidades, com CRO', proHint: 'Dentista, ortodontista, implantodontista…',
+      eyebrow: 'Sorriso · Cuidado · Saúde', title: 'Seu sorriso bem cuidado.',
+      lead: 'Encontre dentistas de todas as especialidades, com CRO conferido. Converse pelo chat e marque a sua consulta.',
+      features: [['shield', 'Dentistas verificados', 'CRO e carteirinha informados no cadastro e conferidos pela equipe.'],
+        ['chat', 'Chat direto', 'Tire dúvidas e combine sua consulta direto com o dentista, sem precisar de WhatsApp.'],
+        ['video', 'Avaliação online', 'Primeira conversa por vídeo e atendimento no consultório.'],
+        ['pin', 'Perto de você', 'Escolha um dentista perto de você ou de outro lugar.']] },
   };
-  const PORTAL_KEYS = ['psi', 'nutri', 'fisio'];
+  const PORTAL_KEYS = ['psi', 'nutri', 'fisio', 'med', 'odonto'];
   const validPortal = (k) => PORTAL_KEYS.includes(k);
   function readCookiePortal() { const m = document.cookie.match(/(?:^|;\s*)acolia_portal=([a-z]+)/); return m && validPortal(m[1]) ? m[1] : ''; }
   function storedPortal() { try { return localStorage.getItem('acolia.portal') || ''; } catch { return ''; } }
@@ -1267,8 +1285,7 @@
     el.classList.add('portal-pick');
     el.innerHTML = PORTAL_KEYS.map((k) => {
       const u = PORTAL_UI[k];
-      const inner = `<span class="po-logo"><img src="${u.symbol}" alt=""></span>
-        <span><b>${u.name}</b><small>${esc(notes[k] || `${u.area} · ${u.who}`)}</small></span>
+      const inner = `<span><b>${u.name}</b><small>${esc(notes[k] || `${u.area} · ${u.who}`)}</small></span>
         <span class="po-go" aria-hidden="true">${href ? '›' : `<span class="po-dot"></span>`}</span>`;
       return href ? `<a class="portal-opt" data-k="${k}" href="${esc(href(k))}">${inner}</a>`
         : `<button type="button" class="portal-opt${k === selected ? ' on' : ''}" data-k="${k}" aria-pressed="${k === selected}">${inner}</button>`;

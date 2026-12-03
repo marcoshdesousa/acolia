@@ -77,9 +77,10 @@
         <div class="field"><label for="maps">Link do Google Maps (opcional)</label><input id="maps" name="maps_url" inputmode="url" placeholder="https://maps.app.goo.gl/...">
           <div class="hint">Sem o link, o mapa usa o endereço. <button type="button" class="link-btn" data-maps-help>Como pegar o link?</button></div></div>
         <div class="field"><label for="bio">Sobre a clínica</label><textarea id="bio" name="bio" rows="4" maxlength="1500"></textarea></div>
-        <div class="field"><label>A clínica tem médicos, além dos outros profissionais?</label>
-          <div class="row" style="gap:8px"><button type="button" class="chip-btn" data-doc-yes>Sim</button><button type="button" class="chip-btn" data-doc-no>Não</button></div>
-          <div data-doctors class="hidden" style="margin-top:10px"><div class="row doc-chips" style="gap:6px;flex-wrap:wrap" data-doc-chips></div></div></div>
+        <!-- Versão 3.4: áreas (uma, várias ou todas) e os tipos de profissional -->
+        <div class="field"><label>Áreas que a clínica atende</label><div class="ar-chips" data-areas></div></div>
+        <div class="field"><label>Profissionais que atendem na clínica</label><div data-types></div>
+          <div class="hint">Os profissionais você convida na aba Profissionais (de qualquer área).</div></div>
         <div class="field"><label>Redes sociais</label><div data-social></div></div>
         <button class="btn" type="submit">Salvar</button>
       </form>
@@ -89,6 +90,7 @@
       <div class="card stack">
         <div><div class="muted small" style="font-weight:700">CÓDIGO DA CLÍNICA (LOGIN)</div><div class="code-box" data-code></div></div>
         <div class="row between"><span>Plano</span><b data-plan></b></div>
+        <div class="row between"><span>Mensalidade (com as recepcionistas)</span><b data-monthly></b></div>
         <div class="row between"><span>Mensalidade paga até</span><b data-sub></b></div>
         <button type="button" class="btn hidden" data-pay-month>Pagar mensalidade (Pix)</button>
       </div>
@@ -151,9 +153,10 @@
       } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
     }
     Acolia.renewBanner(auth, $('main'));
-    const DOCTORS = ['Clínico geral', 'Cardiologista', 'Cirurgião geral', 'Dermatologista', 'Endocrinologista', 'Gastroenterologista', 'Geriatra', 'Ginecologista e obstetra', 'Infectologista', 'Nefrologista', 'Neurologista', 'Nutrólogo', 'Oftalmologista', 'Oncologista', 'Ortopedista', 'Otorrinolaringologista', 'Pediatra', 'Pneumologista', 'Reumatologista', 'Urologista'];
-    let chosen = new Set(me.doctors);
-    let hasDoctors = me.has_doctors;
+    // Versão 3.4: áreas e tipos de profissional (sem "portal")
+    const AREAS = (await api('/api/config')).portals || [];
+    let areas = (me.areas || []).map((a) => a.key);
+    let types = [...(me.pro_types || [])];
     const f = $('[data-profile-form]');
     function render() {
       $('[data-me-logo]').innerHTML = AcoliaClinics.logoOf(me, 'sm');
@@ -169,23 +172,31 @@
       f.address.value = me.address; f.maps_url.value = me.maps_url; f.bio.value = me.bio;
       $('[data-social]').innerHTML = Acolia.socialFields(me.social_values || {});
       $('[data-code]').textContent = me.code; $('[data-plan]').textContent = me.plan_label;
+      $('[data-monthly]').textContent = auth.account?.monthly_cents ? Acolia.money(auth.account.monthly_cents) : '—';
       $('[data-sub]').textContent = me.subscription_until ? me.subscription_until.split('-').reverse().join('/') : '—';
       Acolia.platformPixOn().then((on) => { if (!on) return; $('[data-pay-month]').classList.remove('hidden'); $('[data-pay-month]').onclick = () => Acolia.renewPix(); });
-      syncDocs();
+      paintAreas();
     }
-    const syncDocs = () => {
-      $('[data-doc-yes]').classList.toggle('on', hasDoctors); $('[data-doc-no]').classList.toggle('on', !hasDoctors);
-      $('[data-doctors]').classList.toggle('hidden', !hasDoctors);
-      $('[data-doc-chips]').innerHTML = DOCTORS.map((d) => `<button type="button" class="chip-btn ${chosen.has(d) ? 'on' : ''}" data-doc="${esc(d)}">${esc(d)}</button>`).join('');
-    };
-    $('[data-doc-chips]').addEventListener('click', (e) => { const b = e.target.closest('[data-doc]'); if (!b) return; const d = b.dataset.doc; if (chosen.has(d)) chosen.delete(d); else chosen.add(d); b.classList.toggle('on', chosen.has(d)); });
-    $('[data-doc-yes]').addEventListener('click', () => { hasDoctors = true; syncDocs(); });
-    $('[data-doc-no]').addEventListener('click', () => { hasDoctors = false; syncDocs(); });
+    function paintAreas() {
+      $('[data-areas]').innerHTML = AREAS.map((a) => `<button type="button" class="chip-btn ${areas.includes(a.key) ? 'on' : ''}" data-area="${a.key}">${esc(a.area)}</button>`).join('');
+      types = types.filter((t) => AREAS.some((a) => areas.includes(a.key) && a.professions.includes(t)));
+      $('[data-types]').innerHTML = AREAS.filter((a) => areas.includes(a.key)).map((a) => `<div class="ty-group"><div class="row between" style="gap:8px"><b class="small">${esc(a.area)}</b>
+          <button type="button" class="link-btn small" data-type-all="${a.key}">${a.professions.every((p) => types.includes(p)) ? 'Desmarcar todos' : 'Marcar todos'}</button></div>
+        <div class="ar-chips">${a.professions.map((p) => `<button type="button" class="chip-btn sm ${types.includes(p) ? 'on' : ''}" data-type="${esc(p)}">${esc(p)}</button>`).join('')}</div></div>`).join('') || '<p class="small muted" style="margin:0">Marque as áreas primeiro.</p>';
+    }
+    $('[data-areas]').addEventListener('click', (e) => { const b = e.target.closest('[data-area]'); if (!b) return; const k = b.dataset.area; areas = areas.includes(k) ? areas.filter((x) => x !== k) : AREAS.map((a) => a.key).filter((x) => x === k || areas.includes(x)); paintAreas(); });
+    $('[data-types]').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.typeAll) { const a = AREAS.find((x) => x.key === b.dataset.typeAll); const all = a.professions.every((p) => types.includes(p)); types = all ? types.filter((t) => !a.professions.includes(t)) : [...new Set([...types, ...a.professions])]; }
+      else if (b.dataset.type) { const t = b.dataset.type; types = types.includes(t) ? types.filter((x) => x !== t) : [...types, t]; }
+      paintAreas();
+    });
     bindUfCity(f.state, f.city); maskPhone(f.phone);
     render();
     route();
     handleForm(f, async (d) => {
-      me = await api('/api/clinic/profile', { method: 'PUT', body: { ...d, has_doctors: hasDoctors, doctors: [...chosen] } });
+      if (!areas.length) throw new Error('Marque pelo menos uma área.');
+      me = await api('/api/clinic/profile', { method: 'PUT', body: { ...d, has_doctors: false, areas, pro_types: types } });
       render(); toast('Salvo!');
     });
     handleForm($('[data-slug-form]'), async (d) => { me = await api('/api/clinic/slug', { method: 'POST', body: d }); render(); toast('Link salvo!'); });

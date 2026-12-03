@@ -40,7 +40,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS documents (
 try { db.exec('ALTER TABLE documents ADD COLUMN signature TEXT'); } catch { /* já existe */ }
 const SIGNATURE_MAX = 250 * 1024;
 
-const MEDICO = ['Psiquiatra', 'Nutrólogo(a)', 'Médico(a) do esporte'];
+// Versão 3.4: todos os médicos do Acolia Med emitem atestado médico e receita; dentistas, atestado odontológico e receita
+const MEDICO = ['Psiquiatra', 'Nutrólogo(a)', 'Médico(a) do esporte', ...require('../portals').PORTALS.med.professions];
+const DENTISTA = require('../portals').PORTALS.odonto.professions;
 const PSICO = ['Psicólogo(a)', 'Neuropsicólogo(a)'];
 // Portal Fisio (versão 2.0): fisioterapeuta e terapeuta ocupacional emitem atestado (COFFITO)
 const FISIO_TO = ['Fisioterapeuta', 'Terapeuta ocupacional'];
@@ -49,14 +51,14 @@ const FISIO_TO = ['Fisioterapeuta', 'Terapeuta ocupacional'];
 function allowedKinds(profession, isTest = false) {
   if (isTest) return ['atestado', 'receita', 'declaracao', 'encaminhamento'];
   const kinds = [];
-  if (MEDICO.includes(profession) || PSICO.includes(profession) || FISIO_TO.includes(profession)) kinds.push('atestado');
-  if (MEDICO.includes(profession)) kinds.push('receita');
+  if (MEDICO.includes(profession) || DENTISTA.includes(profession) || PSICO.includes(profession) || FISIO_TO.includes(profession)) kinds.push('atestado');
+  if (MEDICO.includes(profession) || DENTISTA.includes(profession)) kinds.push('receita');
   kinds.push('declaracao', 'encaminhamento');
   return kinds;
 }
 const TITLES = { receita: 'Receita', encaminhamento: 'Encaminhamento', declaracao: 'Declaração de comparecimento' };
 const ATTEST = { Fisioterapeuta: 'Atestado fisioterapêutico', 'Terapeuta ocupacional': 'Atestado de terapia ocupacional' };
-const titleOf = (kind, profession) => (kind === 'atestado' ? (MEDICO.includes(profession) ? 'Atestado médico' : ATTEST[profession] || 'Atestado psicológico') : TITLES[kind]);
+const titleOf = (kind, profession) => (kind === 'atestado' ? (MEDICO.includes(profession) ? 'Atestado médico' : DENTISTA.includes(profession) ? 'Atestado odontológico' : ATTEST[profession] || 'Atestado psicológico') : TITLES[kind]);
 
 // Código fácil de ler e digitar (sem 0/O, 1/I)
 function newCode() {

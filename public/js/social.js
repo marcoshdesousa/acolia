@@ -309,8 +309,8 @@
       // Portais (versão 2.0): o texto fala da área do portal (Psi: mente; Nutri: alimentação; Fisio: movimento)
       html: (() => {
         const k = document.documentElement.dataset.portal;
-        const area = { nutri: 'da nutrição, da alimentação e da saúde', fisio: 'do movimento, da reabilitação e da saúde' }[k];
-        const name = { nutri: 'O Acolia Nutri', fisio: 'O Acolia Fisio' }[k] || 'A Acolia';
+        const area = { nutri: 'da nutrição, da alimentação e da saúde', fisio: 'do movimento, da reabilitação e da saúde', med: 'da medicina e da saúde', odonto: 'da odontologia e da saúde bucal' }[k];
+        const name = 'A Acolia';
         return area ? `<p style="margin-top:0">${name} é um portal <b>só da área ${area}</b>.</p>
         <p>Publique apenas conteúdos dessa área. <b>Não é permitido</b> fazer propaganda de outros produtos, serviços ou assuntos fora dela, nem prometer resultados.</p>`
           : `<p style="margin-top:0">A Acolia é uma plataforma <b>só da área da mente e da saúde mental</b>.</p>

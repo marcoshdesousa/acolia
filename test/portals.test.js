@@ -80,7 +80,7 @@ test('portais: página principal, páginas de cada portal, ícones e configuraç
   const anon = client();
   const cfg = (await anon.get('/api/config')).data;
   assert.equal(cfg.portals_enabled, true);
-  assert.deepEqual(cfg.portals.map((p) => p.key), ['psi', 'nutri', 'fisio']);
+  assert.deepEqual(cfg.portals.map((p) => p.key), ['psi', 'nutri', 'fisio', 'med', 'odonto']);
   assert.ok(cfg.portals[1].professions.includes('Nutricionista'));
   assert.equal(cfg.councils.Fisioterapeuta, 'CREFITO');
   assert.ok(cfg.specialties_by_portal.fisio.some((g) => g.items.includes('Pilates solo')));
@@ -176,15 +176,24 @@ test('portais: paciente com uma conta para os três e clínica por portal', asyn
   me = (await pat.get('/api/auth/me')).data;
   assert.equal(me.user.last_portal, 'nutri');
   assert.equal((await pat.post('/api/patient/portal', { portal: 'xyz' })).status, 400);
-  // Clínica no Nutri: o mesmo CPF pode ter outra clínica no Fisio
+  // Versão 3.4: não existe mais clínica "por portal": uma clínica por CPF/CNPJ, com uma ou várias áreas
   const C = require('../server/clinics');
   const doc = cpfOf(7200);
   const logo = { field: 'photo', data: PNG, type: 'image/png', name: 'logo.png' };
-  const clinic = (portal) => client().form('/api/auth/clinic/register', { name: `Clínica ${portal}`, doc, owner_cpf: doc, email: 'clinica@example.com', phone: '(19) 3333-4444', state: 'SP', city: 'Campinas', address: 'Rua A, 100', plan: 'clinica-4990', portal }, logo);
+  const clinic = (portal, d = doc, email = 'clinica@example.com') => client().form('/api/auth/clinic/register', { name: `Clínica ${portal}`, doc: d, owner_cpf: d, email, phone: '(19) 3333-4444', state: 'SP', city: 'Campinas', address: 'Rua A, 100', plan: 'clinica-4990', portal }, logo);
   assert.equal((await clinic('nutri')).status, 201);
   assert.equal((await clinic('nutri')).status, 409);
-  assert.equal((await clinic('fisio')).status, 201);
-  assert.ok(C.docTaken(doc, 0, 'nutri') && C.docTaken(doc, 0, 'fisio') && !C.docTaken(doc, 0, 'psi'));
+  assert.equal((await clinic('fisio')).status, 409, 'o mesmo documento não abre outra clínica em outra área');
+  assert.equal((await clinic('fisio', cpfOf(7201), 'clinica2@example.com')).status, 201);
+  assert.ok(C.docTaken(doc, 0));
+  // Várias áreas e tipos de profissional
+  const multi = await client().form('/api/auth/clinic/register', { name: 'Clínica Completa', doc: cpfOf(7202), owner_cpf: cpfOf(7202), email: 'completa@example.com', phone: '(19) 3333-4445',
+    state: 'SP', city: 'Campinas', address: 'Rua B, 200', plan: 'clinica-4990', areas: JSON.stringify(['med', 'odonto', 'psi']), pro_types: JSON.stringify(['Pediatra', 'Ortodontista', 'Psicólogo(a)', 'Inventado']) }, logo);
+  assert.equal(multi.status, 201, JSON.stringify(multi.data));
+  const row = require('../server/db').db.prepare('SELECT * FROM clinics WHERE code = ?').get(multi.data.code);
+  assert.equal(row.areas, 'psi,med,odonto');
+  assert.deepEqual(JSON.parse(row.pro_types), ['Pediatra', 'Ortodontista', 'Psicólogo(a)']);
+  assert.equal(row.portal, 'psi');
 });
 
 test('portais: o admin administra um portal de cada vez (profissionais, clínicas, números e limites separados)', async () => {
@@ -216,6 +225,59 @@ test('portais: o admin administra um portal de cada vez (profissionais, clínica
   await adm.post('/api/admin/limits', { photo: 0, text: 0 });
 });
 
+test('médicos e dentistas (3.4): só com CRM/CRO e carteirinha, 7 dias grátis, atestado e receita, verificado aparece primeiro', async () => {
+  const { db } = require('../server/db');
+  const anon = client();
+  const cfg = (await anon.get('/api/config')).data;
+  const med = cfg.portals.find((p) => p.key === 'med');
+  const odonto = cfg.portals.find((p) => p.key === 'odonto');
+  assert.equal(med.area, 'Medicina');
+  assert.ok(med.professions.includes('Ortopedista e traumatologista') && med.professions.includes('Cirurgião(ã) plástico(a)'));
+  assert.ok(odonto.professions.includes('Ortodontista'));
+  assert.ok(!med.professions.includes('Instrutor(a) de Pilates'));
+  assert.equal(cfg.councils['Cardiologista'], 'CRM');
+  assert.equal(cfg.councils['Implantodontista'], 'CRO');
+  assert.ok(cfg.specialties_by_portal.med.some((g) => g.items.includes('Cirurgia do joelho')));
+  assert.ok(cfg.specialties_by_portal.odonto.some((g) => g.items.includes('Implante dentário')));
+  // Sem carteirinha: não passa
+  const medForm = (over = {}) => proForm({ portal: 'med', profession: 'Ortopedista e traumatologista', registry: 'CRM-SP 123456', cpf: cpfOf(7400), email: 'dr.ortopedia@example.com',
+    name: 'Rafael Moura Prado', terms_name: 'Rafael Moura Prado', specialties: JSON.stringify(['Cirurgia do joelho', 'Dor no joelho', 'Lesões esportivas']), ...over });
+  let r = await anon.form('/api/auth/professional/register', medForm());
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /carteirinha/);
+  // CRM de outro estado: não passa
+  r = await anon.form('/api/auth/professional/register', medForm({ registry: 'CRM-RJ 123456' }), card);
+  assert.equal(r.status, 400);
+  // Certo: entra na hora, com 7 dias grátis
+  r = await anon.form('/api/auth/professional/register', medForm(), card);
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.ok(r.data.trial && r.data.password);
+  const doc = db.prepare('SELECT * FROM professionals WHERE code = ?').get(r.data.code);
+  assert.equal(doc.portal, 'med');
+  assert.equal(doc.status, 'aprovado');
+  assert.equal(doc.registry, 'CRM-SP 123456');
+  assert.equal(doc.review_pending, 1, 'a equipe analisa o perfil depois (selo de verificado)');
+  // Dentista com CRO
+  r = await anon.form('/api/auth/professional/register', proForm({ portal: 'odonto', profession: 'Ortodontista', registry: 'cro sp 98765', cpf: cpfOf(7401), email: 'dra.sorriso@example.com',
+    name: 'Luiza Campos Reis', terms_name: 'Luiza Campos Reis', specialties: JSON.stringify(['Alinhadores invisíveis', 'Dentes tortos']) }), card);
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const dent = db.prepare('SELECT * FROM professionals WHERE code = ?').get(r.data.code);
+  assert.equal(dent.portal, 'odonto');
+  assert.equal(dent.registry, 'CRO-SP 98765');
+  // Documentos: médico e dentista emitem atestado e receita
+  const D = require('../server/routes/docs');
+  if (D.allowedKinds) {
+    assert.deepEqual(D.allowedKinds('Ortopedista e traumatologista'), ['atestado', 'receita', 'declaracao', 'encaminhamento']);
+    assert.deepEqual(D.allowedKinds('Ortodontista'), ['atestado', 'receita', 'declaracao', 'encaminhamento']);
+  }
+  // Verificado aparece primeiro (mesma cidade)
+  db.prepare('UPDATE professionals SET verified = 1 WHERE id = ?').run(dent.id);
+  for (let i = 0; i < 5; i++) {
+    const items = (await client().get('/api/professionals?portal=odonto')).data.items;
+    if (items.length) assert.equal(items[0].id, dent.id);
+  }
+});
+
 test('portais: desligar e "Desistir dos portais" (o site volta ao de antes; Psi e pacientes ficam)', async () => {
   const adm = client();
   await adm.post('/api/auth/admin/login', { username: 'admin', password: 'senha-admin-123' });
@@ -235,7 +297,7 @@ test('portais: desligar e "Desistir dos portais" (o site volta ao de antes; Psi 
   assert.equal((await adm.post('/api/admin/portals/desistir', { confirm: 'sim' })).status, 400);
   const r = await adm.post('/api/admin/portals/desistir', { confirm: 'desistir' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.equal(r.data.removed_professionals, 4);
+  assert.equal(r.data.removed_professionals, 6); // nutri, fisio e (versão 3.4) o médico e a dentista
   assert.equal(r.data.removed_clinics, 2);
   const { db } = require('../server/db');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM professionals WHERE portal IN ('nutri', 'fisio') AND status <> 'excluido'").get().n, 0);

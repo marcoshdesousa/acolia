@@ -165,7 +165,8 @@ router.get('/professionals', (req, res) => {
   else {
     // Ordem aleatória (as três áreas misturadas); o paciente vê primeiro quem é da cidade dele
     const rnd = new Map(rows.map((p) => [p.id, Math.random()]));
-    rows.sort((a, b) => near(a) - near(b) || rnd.get(a.id) - rnd.get(b.id));
+    // Versão 3.4: com o selo de verificado (a equipe conferiu os dados), aparece antes
+    rows.sort((a, b) => near(a) - near(b) || (b.verified ? 1 : 0) - (a.verified ? 1 : 0) || rnd.get(a.id) - rnd.get(b.id));
   }
 
   try { require('../stats').searched(req, rows.map((p) => p.id)); } catch (e) { console.warn('[estatísticas]', e.message); }

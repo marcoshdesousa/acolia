@@ -168,7 +168,7 @@ function insertProfessional(d, passwordHash, status, subscriptionUntil = null) {
 // válido e do mesmo estado, e a foto da carteirinha é obrigatória. Psicanalista, psicoterapeuta e
 // terapeuta não têm conselho: não precisam de carteirinha. (Cadastro feito pelo admin não passa por aqui.)
 // Planos que o profissional escolhe no cadastro (por enquanto, um só)
-const PLANS = { 'mensal-30': 'Mensal — R$ 30,00 a cada 30 dias' };
+const PLANS = { 'mensal-30': 'Mensal — R$ 29,90 a cada 30 dias' };
 
 // Texto do Termo de Adesão e Responsabilidade (aparece no cadastro, antes de assinar)
 router.get('/terms/professional', (req, res) => res.json(require('../terms').publicTerms(PO.enabled() ? PO.normalize(req.query.portal) : 'psi')));
@@ -260,8 +260,9 @@ router.post('/professional/login', (req, res) => {
   // Também pelo CPF (com ou sem pontos): 11 dígitos de um CPF válido
   const cpf = U.onlyDigits(login);
   const byCpf = !login.includes('@') && cpf.length === 11 && U.isValidCpf(cpf) ? cpf : '';
-  const found = db.prepare(`SELECT * FROM professionals WHERE (code = ? OR email = ? OR email IN (?, ?) OR (? <> '' AND cpf = ?)) AND status NOT IN ('oficial', 'clinica', 'excluido')
-    ORDER BY id`).all(login.toUpperCase(), mail, `${mail}#nutri`, `${mail}#fisio`, byCpf, byCpf);
+  const others = PO.KEYS.filter((k) => k !== 'psi').map((k) => `${mail}#${k}`);
+  const found = db.prepare(`SELECT * FROM professionals WHERE (code = ? OR email = ? OR email IN (${others.map(() => '?').join(', ')}) OR (? <> '' AND cpf = ?)) AND status NOT IN ('oficial', 'clinica', 'excluido')
+    ORDER BY id`).all(login.toUpperCase(), mail, ...others, byCpf, byCpf);
   const askedPortal = PO.valid(req.body.portal) ? req.body.portal : PO.fromReq(req);
   const p = found.length > 1 ? (found.find((x) => (x.portal || 'psi') === askedPortal) || found.find((x) => U.verifyPassword(req.body.password || '', x.password_hash)) || found[0]) : found[0];
   // Cadastro em análise: ainda não tem senha — mostra o aviso com o WhatsApp de atendimento
@@ -302,13 +303,16 @@ router.post('/clinic/register', async (req, res) => {
     if (responsible && !U.isFullName(responsible)) throw new HttpError(400, 'Informe o nome completo do responsável.');
     // Sem CNPJ: só o CPF do dono. Com CNPJ: o CNPJ e o CPF do proprietário. O Pix da mensalidade sai com o CPF.
     const { type, doc } = C.parseDoc(b.doc);
-    const portal = portalFromBody(b);
+    // Versão 3.4: áreas (uma ou várias) e tipos de profissional; o "portal" interno é a 1ª área
+    const areas = C.parseAreas(b.areas, b.areas ? null : portalFromBody(b));
+    const portal = areas[0];
+    const proTypes = C.parseProTypes(b.pro_types, areas);
     const ownerCpf = type === 'cpf' ? doc : U.onlyDigits(b.owner_cpf);
     if (!U.isValidCpf(ownerCpf)) throw new HttpError(400, 'Informe o CPF do proprietário da clínica.');
-    if (C.docTaken(doc, 0, portal)) throw Object.assign(new HttpError(409, 'Já existe uma clínica com este CPF/CNPJ.'), { extra: { doc_exists: true, role: 'clinic' } });
+    if (C.docTaken(doc, 0)) throw Object.assign(new HttpError(409, 'Já existe uma clínica com este CPF/CNPJ.'), { extra: { doc_exists: true, role: 'clinic' } });
     const email = U.cleanText(b.email, 160).toLowerCase();
     if (!U.isValidEmail(email)) throw new HttpError(400, 'E-mail inválido.');
-    if (db.prepare("SELECT 1 FROM clinics WHERE email = ? AND status <> 'excluido' AND COALESCE(portal, 'psi') = ?").get(email, portal)) throw new HttpError(409, 'Este e-mail já está cadastrado em outra clínica.');
+    if (db.prepare("SELECT 1 FROM clinics WHERE email = ? AND status <> 'excluido'").get(email)) throw new HttpError(409, 'Este e-mail já está cadastrado em outra clínica.');
     const phone = U.onlyDigits(b.phone);
     if (phone.length < 10 || phone.length > 13) throw new HttpError(400, 'Informe o WhatsApp da clínica com DDD.');
     const { state, city } = validateLocation(b.state, b.city);
@@ -327,7 +331,7 @@ router.post('/clinic/register', async (req, res) => {
       VALUES (?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(code, C.NO_PASSWORD, name, type, doc, responsible, email, phone, logo, U.cleanText(b.bio, 1500), state, city, U.norm(city), address, mapsUrl, mapsQuery,
         hasDoctors, JSON.stringify(doctors), require('../slug').uniqueSlug(db, name, 0, { clinic: true }), plan);
-    db.prepare('UPDATE clinics SET responsible_cpf = ?, portal = ? WHERE code = ?').run(ownerCpf, portal, code);
+    db.prepare('UPDATE clinics SET responsible_cpf = ?, portal = ?, areas = ?, pro_types = ? WHERE code = ?').run(ownerCpf, portal, areas.join(','), JSON.stringify(proTypes), code);
     const created = db.prepare('SELECT * FROM clinics WHERE code = ?').get(code);
     // Pagamento pelo Pix (SyncPay): pago → clínica liberada na hora. Sem a SyncPay: finaliza no WhatsApp.
     let pay = null;
@@ -392,7 +396,12 @@ router.get('/me', (req, res) => {
   if (role === 'admin') return res.json({ role, user: { id: user.id, username: user.username } });
   // account: bloqueio e aviso de renovação (+ WhatsApp do atendimento da Acolia)
   const account = { ...require('../accountState').stateOf(role, user), support: require('../accountState').SUPPORT_WHATSAPP };
-  if (role === 'clinic') return res.json({ role, user: require('../clinics').ownClinic(user), account });
+  if (role === 'clinic') {
+    // Versão 3.4: plano da clínica + R$ 9,90 por recepcionista a mais
+    const PP = require('../platformPay');
+    const monthly = PP.PRICES['clinica-4990'] + require('../clinicTeam').billing(user.id).total_extra_cents;
+    return res.json({ role, user: require('../clinics').ownClinic(user), account: { ...account, monthly_cents: monthly } });
+  }
   if (role === 'professional') {
     // Secretária: usa o painel do profissional, sem o código único (e a tela sabe que é ela)
     if (req.auth.secretary) {

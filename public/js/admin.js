@@ -28,7 +28,7 @@
       $('[data-admin-pick]').classList.remove('hidden');
       loadPortals().catch(() => {});
       saved = await new Promise((resolve) => Acolia.portalPicker($('[data-admin-portals]'), {
-        notes: Object.fromEntries(Acolia.PORTAL_KEYS.map((k) => [k, `Administrar o ${Acolia.PORTAL_UI[k].name}`])),
+        notes: Object.fromEntries(Acolia.PORTAL_KEYS.map((k) => [k, `Administrar a área: ${Acolia.PORTAL_UI[k].area}`])),
         onPick: resolve,
       }));
       $('[data-admin-pick]').classList.add('hidden');

@@ -37,6 +37,8 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_pda_pro ON patient_data_access(professio
 const ETHICS = {
   nutri: 'O sigilo também é dever ético: Código de Ética e de Conduta do Nutricionista (Resolução CFN nº 599/2018) e Código de Ética Médica (Resolução CFM nº 2.217/2018), entre outros. O descumprimento pode levar a processo no conselho profissional.',
   fisio: 'O sigilo também é dever ético: Códigos de Ética da Fisioterapia e da Terapia Ocupacional (Resoluções COFFITO nº 424 e 425/2013), Código de Ética do Profissional de Educação Física (CONFEF) e Código de Ética Médica (Resolução CFM nº 2.217/2018), entre outros. O descumprimento pode levar a processo no conselho profissional.',
+  med: 'O sigilo também é dever ético: Código de Ética Médica (Resolução CFM nº 2.217/2018), que garante o segredo médico. O descumprimento pode levar a processo no conselho (CRM), além das responsabilidades civis e criminais.',
+  odonto: 'O sigilo também é dever ético: Código de Ética Odontológica (Resolução CFO nº 118/2012), que garante o sigilo profissional. O descumprimento pode levar a processo no conselho (CRO), além das responsabilidades civis e criminais.',
 };
 const publicTerms = (portal) => ({ version: VERSION, title: TITLE,
   sections: SECTIONS.map(([title, text]) => ({ title, text: title === 'Código de Ética da profissão' && ETHICS[portal] ? ETHICS[portal] : text })) });

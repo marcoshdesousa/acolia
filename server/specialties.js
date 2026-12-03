@@ -121,9 +121,70 @@ const FISIO_GROUPS = [
       'Fisioterapia dermatofuncional', 'Fisioterapia do trabalho', 'Atendimento em casa', 'Aulas em turma'],
   },
 ];
-const BY_PORTAL = { psi: GROUPS, nutri: NUTRI_GROUPS, fisio: FISIO_GROUPS };
+// Versão 3.4: médicos e dentistas
+const MED_GROUPS = [
+  {
+    name: 'Público atendido',
+    items: ['Bebês', 'Crianças', 'Adolescentes', 'Adultos', 'Idosos', 'Mulheres', 'Homens', 'Gestantes', 'Atletas', 'Pessoas com deficiência',
+      'Pessoas trans e não binárias', 'Trabalhadores e empresas', 'Atendimento em Libras', 'Atendimento em inglês', 'Atendimento em espanhol'],
+  },
+  {
+    name: 'Sintomas e doenças',
+    items: ['Check-up', 'Hipertensão', 'Diabetes', 'Colesterol alto', 'Obesidade', 'Tireoide', 'Arritmia', 'Insuficiência cardíaca', 'Infarto (pós)',
+      'Dor de cabeça e enxaqueca', 'Tontura e labirintite', 'Epilepsia', 'AVC', 'Parkinson', 'Alzheimer e demências', 'Dor nas costas', 'Hérnia de disco',
+      'Dor no joelho', 'Dor no ombro', 'Dor no quadril', 'Artrose', 'Artrite reumatoide', 'Osteoporose', 'Fibromialgia', 'Gota', 'Lúpus', 'Fraturas',
+      'Lesões esportivas', 'Tendinite', 'Asma', 'Bronquite e DPOC', 'Rinite e sinusite', 'Alergias', 'Refluxo e gastrite', 'Intestino irritável',
+      'Doença inflamatória intestinal', 'Hemorroidas', 'Fígado e vesícula', 'Doença renal', 'Pedra nos rins', 'Infecção urinária', 'Próstata',
+      'Disfunção erétil', 'Infertilidade', 'Menopausa', 'Endometriose', 'Mioma', 'SOP (síndrome dos ovários policísticos)', 'Pré-natal',
+      'Planejamento familiar', 'Anticoncepção', 'Acne', 'Queda de cabelo', 'Manchas na pele', 'Psoríase', 'Dermatite', 'Câncer de pele',
+      'Varizes', 'Trombose', 'Anemia', 'Câncer', 'Câncer de mama', 'HIV e ISTs', 'Infecções', 'Vacinação', 'Doenças da visão', 'Catarata',
+      'Glaucoma', 'Ouvido e audição', 'Ronco e apneia do sono', 'Insônia e sono', 'Dor crônica', 'Cuidados paliativos', 'Saúde do idoso',
+      'Saúde da mulher', 'Saúde do homem', 'Puericultura (acompanhamento do bebê)', 'Doenças genéticas e raras'],
+  },
+  {
+    name: 'Procedimentos e exames',
+    items: ['Consulta online', 'Renovação de receitas', 'Atestados e laudos', 'Pequenas cirurgias', 'Cirurgia por vídeo (laparoscopia)',
+      'Cirurgia robótica', 'Infiltração', 'Ultrassom', 'Eletrocardiograma', 'Ecocardiograma', 'Holter e MAPA', 'Teste ergométrico', 'Endoscopia',
+      'Colonoscopia', 'Papanicolau e colposcopia', 'Biópsia', 'Botox e preenchimento', 'Peeling e laser', 'Cirurgia plástica estética',
+      'Cirurgia plástica reparadora', 'Cirurgia bariátrica', 'Cirurgia de catarata', 'Cirurgia refrativa (grau)', 'Exame admissional e periódico',
+      'Exame para CNH', 'Perícia médica', 'Acupuntura', 'Medicina esportiva', 'Medicina do sono', 'Medicina da dor', 'Telemedicina'],
+  },
+  {
+    name: 'Áreas de atuação',
+    items: ['Cirurgia do joelho', 'Cirurgia do ombro', 'Cirurgia de coluna', 'Cirurgia do quadril', 'Cirurgia do pé e tornozelo', 'Ortopedia pediátrica',
+      'Traumatologia esportiva', 'Cardiologia pediátrica', 'Eletrofisiologia', 'Hemodinâmica', 'Neonatologia', 'Neuropediatria', 'Endocrinologia pediátrica',
+      'Medicina fetal', 'Reprodução humana', 'Uroginecologia', 'Oncologia pediátrica', 'Hepatologia', 'Dermatologia estética', 'Tricologia (cabelo)',
+      'Retina', 'Córnea', 'Estrabismo', 'Otoneurologia', 'Rinologia', 'Medicina intensiva', 'Nutrologia', 'Medicina preventiva'],
+  },
+];
+const ODONTO_GROUPS = [
+  {
+    name: 'Público atendido',
+    items: ['Bebês', 'Crianças', 'Adolescentes', 'Adultos', 'Idosos', 'Gestantes', 'Pessoas com deficiência', 'Pessoas neurodivergentes',
+      'Atletas', 'Pacientes com medo de dentista', 'Atendimento em casa'],
+  },
+  {
+    name: 'Tratamentos',
+    items: ['Limpeza e prevenção', 'Restauração', 'Canal (endodontia)', 'Extração', 'Extração de siso', 'Implante dentário', 'Prótese fixa',
+      'Prótese removível e dentadura', 'Protocolo sobre implantes', 'Aparelho ortodôntico fixo', 'Alinhadores invisíveis', 'Aparelho autoligado',
+      'Ortodontia infantil', 'Tratamento de gengiva', 'Enxerto ósseo', 'Cirurgia ortognática', 'Placa para bruxismo', 'Urgência odontológica',
+      'Sedação consciente', 'Laserterapia'],
+  },
+  {
+    name: 'Estética do sorriso',
+    items: ['Clareamento dental', 'Facetas e lentes de contato dental', 'Resinas estéticas', 'Coroas de porcelana', 'Gengivoplastia',
+      'Design do sorriso', 'Harmonização orofacial', 'Toxina botulínica', 'Preenchimento facial', 'Bichectomia'],
+  },
+  {
+    name: 'Problemas e demandas',
+    items: ['Cárie', 'Dor de dente', 'Sensibilidade nos dentes', 'Sangramento na gengiva', 'Mau hálito', 'Dentes tortos', 'Mordida cruzada',
+      'Bruxismo (ranger os dentes)', 'DTM e dor na ATM', 'Ronco e apneia (aparelho intraoral)', 'Dente quebrado', 'Perda de dentes',
+      'Feridas e aftas na boca', 'Câncer de boca (prevenção)', 'Trauma dental no esporte'],
+  },
+];
+const BY_PORTAL = { psi: GROUPS, nutri: NUTRI_GROUPS, fisio: FISIO_GROUPS, med: MED_GROUPS, odonto: ODONTO_GROUPS };
 
-const ALL = [...new Set([GROUPS, NUTRI_GROUPS, FISIO_GROUPS].flatMap((gs) => gs.flatMap((g) => g.items)))];
+const ALL = [...new Set([GROUPS, NUTRI_GROUPS, FISIO_GROUPS, MED_GROUPS, ODONTO_GROUPS].flatMap((gs) => gs.flatMap((g) => g.items)))];
 const BY_NORM = new Map(ALL.map((s) => [U.norm(s), s]));
 
 // Texto guardado -> lista (aceita o formato antigo, que era texto livre separado por vírgula)

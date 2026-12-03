@@ -556,6 +556,18 @@ test('clínicas (3.2): convida profissional e recepção pelo link, agenda e fin
   r = await cli.get('/api/clinic/team');
   assert.equal(r.data.members.length, 1);
   assert.equal(r.data.staff.length, 1);
+  // Versão 3.4: a 1ª recepcionista é grátis; a mensalidade da clínica é R$ 39,90
+  assert.equal(r.data.billing.count, 1);
+  assert.equal(r.data.billing.total_extra_cents, 0);
+  assert.equal((await cli.get('/api/auth/me')).data.account.monthly_cents, 3990);
+  // Uma 2ª recepcionista soma R$ 9,90
+  const inv2 = await cli.post('/api/clinic/staff/invites', { name: 'Bia' });
+  const rec2 = client();
+  assert.equal((await rec2.post(`/api/secretaria/convite/${inv2.data.token}`, { mode: 'new', name: 'Bia Recepção Souza', login: 'bia.rec@example.com', phone: '11977772222', password: 'senha123' })).status, 200);
+  assert.equal((await cli.get('/api/clinic/team')).data.billing.total_extra_cents, 990);
+  assert.equal((await cli.get('/api/auth/me')).data.account.monthly_cents, 3990 + 990);
+  const bid = (await cli.get('/api/clinic/team')).data.staff.find((x) => x.name.startsWith('Bia')).id;
+  await fetch(`${base}/api/clinic/staff/${bid}`, { method: 'DELETE', headers: { Cookie: cli.cookie } });
   // A recepção agora está na agenda do Paulo (sem custo para ele)
   r = await P.cl.get('/api/professional/secretaries');
   const it = r.data.items.find((x) => x.clinic === 'Clínica Equipe');

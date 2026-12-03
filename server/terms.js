@@ -34,12 +34,16 @@ db.exec(`CREATE TABLE IF NOT EXISTS terms_acceptances (
 
 // Portais (versão 2.0): o mesmo termo, com a área e os conselhos de cada portal (cada portal tem a sua versão;
 // o texto do Psi continua exatamente o mesmo)
-const VERSIONS = { psi: VERSION, nutri: 'profissional-nutri-v1-2026-10', fisio: 'profissional-fisio-v1-2026-10' };
+const VERSIONS = { psi: VERSION, nutri: 'profissional-nutri-v1-2026-10', fisio: 'profissional-fisio-v1-2026-10', med: 'profissional-med-v1-2026-12', odonto: 'profissional-odonto-v1-2026-12' };
 const PORTAL_TEXT = {
   nutri: { area: 'profissionais da área da nutrição e da alimentação', councils: '(CRN, CRM ou outro)',
     content: 'da área da nutrição, da alimentação e da saúde, sem propaganda de outros produtos ou serviços, sem promessas de resultado (como perda de peso garantida)' },
   fisio: { area: 'profissionais da área do movimento, da fisioterapia e da reabilitação', councils: '(CREFITO, CREF, CRM ou outro)',
     content: 'da área do movimento, da reabilitação e da saúde, sem propaganda de outros produtos ou serviços, sem promessas de cura ou de resultado' },
+  med: { area: 'médicos', councils: '(CRM)',
+    content: 'da medicina e da saúde, sem propaganda de outros produtos ou serviços, sem promessas de cura ou de resultado, e seguindo as regras de publicidade médica do CFM' },
+  odonto: { area: 'cirurgiões-dentistas', councils: '(CRO)',
+    content: 'da odontologia e da saúde bucal, sem propaganda de outros produtos ou serviços, sem promessas de resultado, e seguindo as regras de publicidade do CFO' },
 };
 const versionOf = (portal) => VERSIONS[portal] || VERSION;
 function sectionsOf(portal) {

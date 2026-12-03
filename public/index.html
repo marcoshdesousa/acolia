@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Acolia — Saúde mental ao seu alcance</title>
-  <meta name="description" content="Acolia: psicólogos, nutricionistas, fisioterapeutas, educadores físicos e muitos outros profissionais de saúde num só lugar. Converse pelo chat e faça sua consulta online ou presencial.">
+  <meta name="description" content="Acolia: psicólogos, nutricionistas, fisioterapeutas, médicos, dentistas e muitos outros profissionais de saúde num só lugar. Converse pelo chat e faça sua consulta online ou presencial.">
   <meta name="theme-color" content="#3f5550">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/img/favicon.png" type="image/png">
@@ -104,7 +104,7 @@
     // Portais: site.com/psi, /nutri e /fisio usam esta mesma página com a logo, a cor e os textos do portal
     // (o servidor marca <html data-portal>); a vitrine abre filtrada pelo portal, e dá para ver todos
     // Logo oficial sempre: /psi, /nutri e /fisio só abrem a vitrine com aquele portal marcado no filtro
-    const pk = Acolia.portal() && /^\/(psi|nutri|fisio)\/?$/.test(location.pathname) ? location.pathname.replace(/\//g, '') : '';
+    const pk = Acolia.portal() && /^\/(psi|nutri|fisio|med|odonto)\/?$/.test(location.pathname) ? location.pathname.replace(/\//g, '') : '';
     const PU = null;
     if (pk) setTimeout(() => document.getElementById('vitrine')?.scrollIntoView(), 400);
     if (PU) {

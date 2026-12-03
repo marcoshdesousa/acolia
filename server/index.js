@@ -146,7 +146,7 @@ function createApp() {
   const fsx = require('node:fs');
   const indexHtml = fsx.readFileSync(path.join(pub, 'index.html'), 'utf8');
   app.get('/', (req, res, next) => (PO.enabled() ? res.sendFile(path.join(pub, 'inicio.html')) : next()));
-  app.get(/^\/(psi|nutri|fisio)\/?$/, (req, res, next) => {
+  app.get(/^\/(psi|nutri|fisio|med|odonto)\/?$/, (req, res, next) => {
     if (!PO.enabled()) return next();
     const k = req.params[0];
     res.setHeader('Set-Cookie', `${PO.COOKIE}=${k}; Path=/; Max-Age=31536000; SameSite=Lax`);
@@ -168,7 +168,7 @@ function createApp() {
     res.setHeader('Cache-Control', 'no-cache');
     res.type('application/manifest+json').send(JSON.stringify({
       ...manifest, name: 'Acolia — Saúde ao seu alcance',
-      description: 'Psicologia, nutrição e fisioterapia num só aplicativo: profissionais verificados, chat, agenda e consulta online ou presencial.',
+      description: 'Psicologia, nutrição, fisioterapia, medicina e odontologia num só aplicativo: profissionais verificados, chat, agenda e consulta online ou presencial.',
       icons: manifest.icons.map(v2), shortcuts: manifest.shortcuts.map((s) => ({ ...s, icons: s.icons.map(v2) })),
     }));
   });

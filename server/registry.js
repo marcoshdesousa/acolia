@@ -34,9 +34,79 @@ const COUNCIL_BY_PROFESSION = {
   'Terapeuta ocupacional': 'CREFITO',
   'Profissional de Educação Física': 'CREF',
   'Médico(a) do esporte': 'CRM',
+  // Versão 3.4: todo médico com CRM; todo dentista com CRO (a carteirinha é obrigatória)
+  'Clínico(a) geral': 'CRM',
+  'Médico(a) de família': 'CRM',
+  'Pediatra': 'CRM',
+  'Ginecologista e obstetra': 'CRM',
+  'Cardiologista': 'CRM',
+  'Ortopedista e traumatologista': 'CRM',
+  'Dermatologista': 'CRM',
+  'Endocrinologista': 'CRM',
+  'Gastroenterologista': 'CRM',
+  'Neurologista': 'CRM',
+  'Oftalmologista': 'CRM',
+  'Otorrinolaringologista': 'CRM',
+  'Urologista': 'CRM',
+  'Pneumologista': 'CRM',
+  'Reumatologista': 'CRM',
+  'Nefrologista': 'CRM',
+  'Geriatra': 'CRM',
+  'Infectologista': 'CRM',
+  'Alergista e imunologista': 'CRM',
+  'Hematologista': 'CRM',
+  'Oncologista clínico(a)': 'CRM',
+  'Mastologista': 'CRM',
+  'Angiologista': 'CRM',
+  'Coloproctologista': 'CRM',
+  'Geneticista': 'CRM',
+  'Homeopata': 'CRM',
+  'Acupunturista': 'CRM',
+  'Médico(a) fisiatra': 'CRM',
+  'Médico(a) do trabalho': 'CRM',
+  'Médico(a) do tráfego': 'CRM',
+  'Médico(a) de emergência': 'CRM',
+  'Médico(a) intensivista': 'CRM',
+  'Anestesiologista': 'CRM',
+  'Radiologista': 'CRM',
+  'Radioterapeuta': 'CRM',
+  'Médico(a) nuclear': 'CRM',
+  'Patologista': 'CRM',
+  'Endoscopista': 'CRM',
+  'Médico(a) legista e perito(a)': 'CRM',
+  'Cirurgião(ã) geral': 'CRM',
+  'Cirurgião(ã) plástico(a)': 'CRM',
+  'Cirurgião(ã) vascular': 'CRM',
+  'Cirurgião(ã) cardiovascular': 'CRM',
+  'Cirurgião(ã) do aparelho digestivo': 'CRM',
+  'Cirurgião(ã) de cabeça e pescoço': 'CRM',
+  'Cirurgião(ã) torácico(a)': 'CRM',
+  'Cirurgião(ã) pediátrico(a)': 'CRM',
+  'Cirurgião(ã) oncológico(a)': 'CRM',
+  'Cirurgião(ã) da mão': 'CRM',
+  'Neurocirurgião(ã)': 'CRM',
+  'Cirurgião(ã)-dentista (clínico geral)': 'CRO',
+  'Ortodontista': 'CRO',
+  'Implantodontista': 'CRO',
+  'Endodontista': 'CRO',
+  'Periodontista': 'CRO',
+  'Odontopediatra': 'CRO',
+  'Protesista': 'CRO',
+  'Dentista em dentística e estética': 'CRO',
+  'Cirurgião(ã) bucomaxilofacial': 'CRO',
+  'Dentista em harmonização orofacial': 'CRO',
+  'Dentista em DTM e dor orofacial': 'CRO',
+  'Odontogeriatra': 'CRO',
+  'Estomatologista': 'CRO',
+  'Radiologista odontológico(a)': 'CRO',
+  'Ortopedista funcional dos maxilares': 'CRO',
+  'Dentista para pacientes com necessidades especiais': 'CRO',
+  'Dentista do esporte': 'CRO',
+  'Dentista do trabalho': 'CRO',
+  'Dentista em odontologia hospitalar': 'CRO',
 };
 // Exemplo de cada conselho (aparece no cadastro e nas mensagens de erro)
-const COUNCIL_EXAMPLE = { CRP: 'CRP 06/12345', CRM: 'CRM-SP 123456', CRN: 'CRN-3 12345', CREFITO: 'CREFITO-3/123456-F', CREF: 'CREF 012345-G/SP' };
+const COUNCIL_EXAMPLE = { CRP: 'CRP 06/12345', CRM: 'CRM-SP 123456', CRN: 'CRN-3 12345', CREFITO: 'CREFITO-3/123456-F', CREF: 'CREF 012345-G/SP', CRO: 'CRO-SP 12345' };
 
 function councilFor(profession) {
   return COUNCIL_BY_PROFESSION[profession] || null;
@@ -66,6 +136,16 @@ function validateRegistry(profession, raw, state) {
       throw new U.HttpError(400, `Seu CRM é do estado ${ufInText}, mas você informou ${state}. O estado precisa ser o mesmo da sua carteirinha.`);
     }
     return { registry: `CRM-${state} ${num[1]}`, council, uf: state, number: num[1] };
+  }
+  // CRO (dentistas, versão 3.4): número e estado (o estado precisa ser o mesmo do cadastro)
+  if (council === 'CRO') {
+    const num = text.match(/(\d{2,7})/);
+    if (!num) throw new U.HttpError(400, 'Informe o número do CRO. Ex.: CRO-SP 12345.');
+    const ufInText = (text.replace(/CRO/, '').match(/\b([A-Z]{2})\b/) || [])[1];
+    if (ufInText && U.isUf(ufInText) && ufInText !== state) {
+      throw new U.HttpError(400, `Seu CRO é do estado ${ufInText}, mas você informou ${state}. O estado precisa ser o mesmo da sua carteirinha.`);
+    }
+    return { registry: `CRO-${state} ${num[1]}`, council, uf: state, number: num[1] };
   }
   // CRN (nutrição): região e número. As regiões cobrem vários estados; a equipe confere pela carteirinha.
   if (council === 'CRN') {

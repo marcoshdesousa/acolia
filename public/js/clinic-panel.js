@@ -67,9 +67,10 @@
     function paint() {
       box.innerHTML = `<div class="card stack">
           <h2 style="margin:0">${ic('users', 22)} Recepção</h2>
-          <p class="small muted" style="margin:0">As recepcionistas cuidam da <b>agenda, das conversas e dos pacientes de todos os profissionais da clínica</b>, numa conta só (trocam de profissional no painel). Elas <b>nunca</b> veem o prontuário nem entram nas consultas por vídeo. <b>Incluídas no plano da clínica</b>, sem custo a mais.</p>
+          <p class="small muted" style="margin:0">As recepcionistas cuidam da <b>agenda, das conversas e dos pacientes de todos os profissionais da clínica</b>, numa conta só (trocam de profissional no painel). Elas <b>nunca</b> veem o prontuário nem entram nas consultas por vídeo.</p>
+          <div class="notice small"><b>A 1ª recepcionista é grátis.</b> Cada uma a mais custa <b>${money(d.billing.extra_cents)} por mês</b>, somado à mensalidade da clínica${d.billing.extras ? ` (hoje: +${money(d.billing.total_extra_cents)} por ${d.billing.extras} a mais)` : ''}.</div>
           <div class="sec-list">${d.staff.length ? d.staff.map((x) => `<div class="sec-item card flat" data-staff="${x.id}">
-              <div class="row between" style="gap:8px;flex-wrap:nowrap"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${A().avatar(x.name, null, 'sm')}<div style="min-width:0"><b>${esc(x.name)}</b><div class="small muted">${esc(x.login)}</div><div class="small muted">${x.last_login_at ? `Último acesso: ${when(x.last_login_at)}` : 'Ainda não entrou'}</div></div></div>
+              <div class="row between" style="gap:8px;flex-wrap:nowrap"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${A().avatar(x.name, null, 'sm')}<div style="min-width:0"><b>${esc(x.name)}</b> ${d.staff.indexOf(x) < d.billing.free ? '<span class="badge ok">grátis</span>' : `<span class="badge">${money(d.billing.extra_cents)}/mês</span>`}<div class="small muted">${esc(x.login)}</div><div class="small muted">${x.last_login_at ? `Último acesso: ${when(x.last_login_at)}` : 'Ainda não entrou'}</div></div></div>
                 <button type="button" class="icon-btn" data-staff-del="${x.id}" aria-label="Tirar ${esc(x.name)}">${ic('trash', 18)}</button></div>
               <details class="sec-perms-box"><summary class="small"><b>O que ${esc(x.name.split(' ')[0])} pode fazer</b></summary><div class="sec-perms">${boxes(x.perms, 'data-sperm')}</div></details></div>`).join('') : '<p class="muted small" style="margin:0">Nenhuma recepcionista ainda.</p>'}</div>
           ${d.staff_invites.length ? `<div class="sec-invites"><b class="small">Convites esperando</b>${d.staff_invites.map((i) => `<div class="row between small" style="gap:8px"><span>${esc(i.name || 'Convite')} · vence em ${when(i.expires_at)}</span><button type="button" class="link-btn" data-sinv-del="${esc(i.token)}">Cancelar</button></div>`).join('')}</div>` : ''}
@@ -97,6 +98,7 @@
             onOpen: (dlg) => { dlg.querySelector('[data-n]').addEventListener('input', (ev) => { name = ev.target.value; }); dlg.querySelectorAll('[data-ip]').forEach((i) => i.addEventListener('change', () => { perms[i.dataset.ip] = i.checked; })); },
             actions: [{ label: 'Cancelar', class: 'secondary' }, { label: 'Gerar link', value: 'ok' }] });
           if (v !== 'ok') return;
+          if (d.billing.count >= d.billing.free && !(await A().confirmDialog(`A clínica já tem ${d.billing.count} recepcionista(s). Esta vai somar ${money(d.billing.extra_cents)} por mês na mensalidade da clínica (só quando ela aceitar o convite). Continuar?`, { okLabel: 'Continuar' }))) return;
           const r = await A().api('/api/clinic/staff/invites', { method: 'POST', body: { name, perms } });
           d = r; paint();
           await linkModal(r, 'para a recepcionista');

@@ -628,15 +628,15 @@ router.post('/portals', (req, res) => {
 // Pede a confirmação escrita "DESISTIR".
 router.post('/portals/desistir', (req, res) => {
   if (String(req.body.confirm || '').trim().toUpperCase() !== 'DESISTIR') throw new U.HttpError(400, 'Para confirmar, digite DESISTIR.');
-  const pros = db.prepare("SELECT * FROM professionals WHERE COALESCE(portal, 'psi') IN ('nutri', 'fisio') AND status NOT IN ('oficial', 'clinica', 'excluido')").all();
+  const pros = db.prepare("SELECT * FROM professionals WHERE COALESCE(portal, 'psi') <> 'psi' AND status NOT IN ('oficial', 'clinica', 'excluido')").all();
   for (const p of pros) {
     require('../blocklist').unblock('professional', p);
     require('./professional').wipeProfessional(p);
   }
-  const clinics = db.prepare("SELECT * FROM clinics WHERE COALESCE(portal, 'psi') IN ('nutri', 'fisio') AND status <> 'excluido'").all();
+  const clinics = db.prepare("SELECT * FROM clinics WHERE COALESCE(portal, 'psi') <> 'psi' AND status <> 'excluido'").all();
   for (const c of clinics) require('./clinic').wipeClinic(c);
   // Pacientes: a conta é uma só para todos os portais; ninguém é apagado. Quem estava no Nutri/Fisio volta ao Psi.
-  db.prepare("UPDATE patients SET last_portal = '' WHERE last_portal IN ('nutri', 'fisio')").run();
+  db.prepare("UPDATE patients SET last_portal = '' WHERE last_portal NOT IN ('', 'psi')").run();
   require('../portals').setEnabled(false);
   res.json({ ok: true, removed_professionals: pros.length, removed_clinics: clinics.length, enabled: false });
 });

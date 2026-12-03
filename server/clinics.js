@@ -1,6 +1,6 @@
 'use strict';
 // Clínicas (versão 1.3): conta própria (login com código único ou e-mail + senha), pré-cadastro pelo
-// site e aprovação pela administração, como o profissional. Plano: R$ 49,90 a cada 30 dias.
+// site e aprovação pela administração, como o profissional. Plano: R$ 39,90 a cada 30 dias (versão 3.4).
 // Cada clínica tem nome, CPF ou CNPJ do responsável (um cadastro de clínica por documento), logo,
 // endereço escrito, município/estado e o link do Google Maps. Pode dizer se também tem médicos
 // (e quais especialidades). Os profissionais da mente entram na clínica por convite (etapa seguinte).
@@ -38,7 +38,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS clinics (
 CREATE INDEX IF NOT EXISTS idx_clinics_place ON clinics(state, city_norm);
 CREATE INDEX IF NOT EXISTS idx_clinics_doc ON clinics(doc);`);
 
-const PLANS = { 'clinica-4990': 'Clínica — R$ 49,90 a cada 30 dias' };
+const PLANS = { 'clinica-4990': 'Clínica — R$ 39,90 a cada 30 dias' };
 const NO_PASSWORD = '!sem-senha';
 // Especialidades médicas (só médicos) que a clínica pode dizer que tem, além dos profissionais da mente
 const DOCTORS = ['Clínico geral', 'Cardiologista', 'Cirurgião geral', 'Dermatologista', 'Endocrinologista', 'Gastroenterologista', 'Geriatra',
@@ -102,6 +102,36 @@ db.exec(`CREATE TABLE IF NOT EXISTS clinic_members (
   PRIMARY KEY (clinic_id, professional_id)
 )`);
 
+// Versão 3.4: a clínica atende uma ou várias ÁREAS (saúde mental, nutrição, fisioterapia, medicina,
+// odontologia) e escolhe os tipos de profissional. Pode ter profissionais de qualquer área.
+try { db.exec("ALTER TABLE clinics ADD COLUMN areas TEXT NOT NULL DEFAULT ''"); } catch { /* já existe */ }
+try { db.exec("ALTER TABLE clinics ADD COLUMN pro_types TEXT NOT NULL DEFAULT '[]'"); } catch { /* já existe */ }
+function parseAreas(input, fallback = 'psi') {
+  const PO = require('./portals');
+  let arr = input;
+  if (typeof arr === 'string') { try { arr = arr.trim().startsWith('[') ? JSON.parse(arr) : arr.split(','); } catch { arr = arr.split(','); } }
+  if (!Array.isArray(arr)) arr = [];
+  const out = [...new Set(arr.map((k) => String(k || '').trim().toLowerCase()).filter((k) => PO.valid(k)))];
+  if (!out.length && fallback) return [PO.normalize(fallback)];
+  if (!out.length) throw new U.HttpError(400, 'Escolha pelo menos uma área que a clínica atende.');
+  return PO.KEYS.filter((k) => out.includes(k));
+}
+function parseProTypes(input, areas) {
+  const PO = require('./portals');
+  let arr = input;
+  if (typeof arr === 'string') { try { arr = arr.trim().startsWith('[') ? JSON.parse(arr) : arr.split(','); } catch { arr = []; } }
+  if (!Array.isArray(arr)) arr = [];
+  const allowed = areas.flatMap((k) => PO.PORTALS[k].professions);
+  return [...new Set(arr.map((x) => String(x || '').trim()).filter((x) => allowed.includes(x)))];
+}
+function areasOf(c) {
+  const PO = require('./portals');
+  const list = String(c.areas || '').split(',').filter((k) => PO.valid(k));
+  return list.length ? list : [PO.normalize(c.portal)];
+}
+const proTypesOf = (c) => { try { const v = JSON.parse(c.pro_types || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const areasOut = (c) => areasOf(c).map((k) => ({ key: k, name: require('./portals').PORTALS[k].area }));
+
 function authorOf(clinicId) {
   const c = db.prepare('SELECT id, name, author_id FROM clinics WHERE id = ?').get(Number(clinicId));
   if (!c) return null;
@@ -145,7 +175,7 @@ function publicClinic(c, { loggedIn = false, viewer = null, full = false } = {})
   }
   return {
     ...social,
-    id: c.id, kind: 'clinic', portal: c.portal || 'psi', name: c.name, slug: c.slug, logo: c.logo, bio: c.bio, state: c.state, city: c.city,
+    id: c.id, kind: 'clinic', portal: c.portal || 'psi', areas: areasOut(c), pro_types: proTypesOf(c), name: c.name, slug: c.slug, logo: c.logo, bio: c.bio, state: c.state, city: c.city,
     address: loggedIn ? c.address : '', maps_url: loggedIn ? c.maps_url : '',
     map_embed: loggedIn && c.maps_query ? maps.embedUrl?.(c.maps_query) || '' : '',
     has_doctors: !!c.has_doctors, doctors: c.has_doctors ? doctorsOf(c) : [],
@@ -154,7 +184,7 @@ function publicClinic(c, { loggedIn = false, viewer = null, full = false } = {})
 }
 function ownClinic(c) {
   return {
-    id: c.id, kind: 'clinic', portal: c.portal || 'psi', code: c.code, status: c.status, name: c.name, doc_type: c.doc_type, doc: fmtDoc(c.doc_type, c.doc), responsible: c.responsible,
+    id: c.id, kind: 'clinic', portal: c.portal || 'psi', areas: areasOut(c), pro_types: proTypesOf(c), code: c.code, status: c.status, name: c.name, doc_type: c.doc_type, doc: fmtDoc(c.doc_type, c.doc), responsible: c.responsible,
     email: c.email, phone: c.phone, logo: c.logo, bio: c.bio, state: c.state, city: c.city, address: c.address, maps_url: c.maps_url,
     has_doctors: !!c.has_doctors, doctors: doctorsOf(c), slug: c.slug, plan: c.plan, plan_label: PLANS[c.plan] || c.plan,
     subscription_until: c.subscription_until, visible: isVisible(c),
@@ -162,4 +192,4 @@ function ownClinic(c) {
   };
 }
 
-module.exports = { authorOf, clinicOfAuthor, membersOf, PLANS, NO_PASSWORD, DOCTORS, isValidCnpj, parseDoc, fmtDoc, docTaken, parseDoctors, doctorsOf, newCode, VISIBLE_SQL, isVisible, publicClinic, ownClinic };
+module.exports = { parseAreas, parseProTypes, areasOf, proTypesOf, areasOut, authorOf, clinicOfAuthor, membersOf, PLANS, NO_PASSWORD, DOCTORS, isValidCnpj, parseDoc, fmtDoc, docTaken, parseDoctors, doctorsOf, newCode, VISIBLE_SQL, isVisible, publicClinic, ownClinic };

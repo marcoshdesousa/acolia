@@ -38,6 +38,7 @@
           <div class="grow" style="min-width:220px">
             <h1 style="font-size:1.6rem;margin-bottom:4px">${esc(c.name)}</h1>
             ${c.clinic_rating ? `<div style="margin-bottom:4px">${window.Acolia.ratingHtml(c.clinic_rating)}</div>` : ''}
+            ${(c.areas || []).length ? `<div class="cl-areas">${c.areas.map((a) => `<span class="badge">${esc(a.name)}</span>`).join('')}</div>` : ''}
 
             <div class="muted" style="font-weight:700">${IC.hospital.replace('<svg', '<svg style="width:16px;height:16px;vertical-align:-3px"')} Clínica · ${esc(c.city)} - ${esc(c.state)}</div>
             ${window.Acolia.socialLinks(c.social)}
@@ -45,6 +46,8 @@
           <div class="row">${actions}</div>
         </div>
         ${c.bio ? `<div><h3>Sobre a clínica</h3><p style="white-space:pre-wrap;margin:0">${esc(c.bio)}</p></div>` : ''}
+        ${(c.pro_types || []).length ? `<div><h3>Profissionais que atendem</h3>
+          <div class="row" style="gap:6px;flex-wrap:wrap">${c.pro_types.map((d) => `<span class="badge">${esc(d)}</span>`).join('')}</div></div>` : ''}
         ${c.has_doctors && c.doctors.length ? `<div><h3>${IC.steth.replace('<svg', '<svg style="width:18px;height:18px;vertical-align:-3px"')} Também tem médicos</h3>
           <div class="row" style="gap:6px;flex-wrap:wrap">${c.doctors.map((d) => `<span class="badge">${esc(d)}</span>`).join('')}</div></div>` : ''}
 
@@ -128,7 +131,7 @@
       if (first) { st.innerHTML = window.Acolia.ufOptions(d.state || '', 'Todos os estados'); window.Acolia.bindUfCity(st, ct); ct.value = ''; first = false; }
       $('[data-cv-list]', page.body).innerHTML = d.items.length ? `<div class="clinic-list">${d.items.map((c) => `<button type="button" class="card clinic-item" data-cv-open="${c.slug || c.id}">
           ${logoOf(c, 'md')}<span class="grow"><b>${esc(c.name)}${c.portal && window.Acolia.PORTAL_UI?.[c.portal] && document.documentElement.dataset.portal ? ` <span class="ptag ${esc(c.portal)}">${window.Acolia.PORTAL_UI[c.portal].short}</span>` : ''}</b><small class="muted">${esc(c.city)} - ${esc(c.state)}${c.near ? ' · perto de você' : ''}</small>
-          ${c.has_doctors ? '<small class="muted">Também tem médicos</small>' : ''}</span><span class="muted" aria-hidden="true">›</span></button>`).join('')}</div>`
+          ${(c.areas || []).length ? `<small class="muted">${esc(c.areas.map((a) => a.name).join(' · '))}</small>` : c.has_doctors ? '<small class="muted">Também tem médicos</small>' : ''}</span><span class="muted" aria-hidden="true">›</span></button>`).join('')}</div>`
         : '<div class="empty">Ainda não há clínicas cadastradas neste lugar.</div>';
     }
     let t = null;

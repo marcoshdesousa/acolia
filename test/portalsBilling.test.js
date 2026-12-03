@@ -84,7 +84,7 @@ const inShowcase = async (portal, id) => (await client(portal).get('/api/profess
 async function payRenewal(c) {
   const ren = await c.post('/api/plataforma/pagamento/renovar');
   assert.equal(ren.status, 200, JSON.stringify(ren.data));
-  assert.equal(ren.data.amount_cents, 3000);
+  assert.equal(ren.data.amount_cents, 2990);
   assert.ok(ren.data.pix_code && ren.data.qr);
   await client().post(`/api/plataforma/pagamento/_simular/${ren.data.id}`);
   const st = await c.get(`/api/plataforma/pagamento/renovar/${ren.data.id}`);
@@ -171,7 +171,7 @@ test('CPF que já usou os 7 dias no portal: paga o Pix no cadastro e a conta lib
     assert.equal(r.status, 201, JSON.stringify(r.data));
     assert.equal(r.data.trial, undefined);
     assert.ok(r.data.pay && r.data.pay.token, `${portal}: gerou o Pix do cadastro`);
-    assert.equal(r.data.pay.amount_cents, 3000);
+    assert.equal(r.data.pay.amount_cents, 2990);
     await client().post(`/api/plataforma/pagamento/_simular/${r.data.pay.id}`);
     const st = await client().get(`/api/plataforma/pagamento/cadastro/${r.data.pay.id}?token=${r.data.pay.token}`);
     assert.equal(st.data.status, 'pago');
@@ -183,14 +183,14 @@ test('CPF que já usou os 7 dias no portal: paga o Pix no cadastro e a conta lib
   }
 });
 
-test('clínica de cada portal: paga R$ 49,90 no cadastro e libera; venceu → paga e volta', async () => {
+test('clínica de cada portal: paga R$ 39,90 no cadastro e libera; venceu → paga e volta', async () => {
   for (const [i, portal] of ['psi', 'nutri', 'fisio'].entries()) {
     const r = await client(portal).form('/api/auth/clinic/register', {
       name: `Clínica ${portal}`, doc: cpfOf(8400 + i), email: `clinica.${portal}@example.com`, phone: '(19) 3333-4444', state: 'SP', city: 'Campinas',
       address: 'Rua das Flores, 100, Centro', plan: 'clinica-4990', has_doctors: '0', portal, responsible: 'Ana Paula Reis',
     }, { field: 'photo', data: PNG, type: 'image/png', name: 'logo.png' });
     assert.equal(r.status, 201, JSON.stringify(r.data));
-    assert.equal(r.data.pay.amount_cents, 4990);
+    assert.equal(r.data.pay.amount_cents, 3990);
     await client().post(`/api/plataforma/pagamento/_simular/${r.data.pay.id}`);
     const st = await client().get(`/api/plataforma/pagamento/cadastro/${r.data.pay.id}?token=${r.data.pay.token}`);
     assert.equal(st.data.status, 'pago');
@@ -202,7 +202,7 @@ test('clínica de cada portal: paga R$ 49,90 no cadastro e libera; venceu → pa
     assert.equal((await c.post('/api/auth/clinic/login', { login: r.data.code, password: st.data.password })).status, 200);
     assert.equal((await c.get('/api/auth/me')).data.account.blocked, 'vencido');
     const ren = await c.post('/api/plataforma/pagamento/renovar');
-    assert.equal(ren.data.amount_cents, 4990);
+    assert.equal(ren.data.amount_cents, 3990);
     await client().post(`/api/plataforma/pagamento/_simular/${ren.data.id}`);
     assert.equal((await c.get(`/api/plataforma/pagamento/renovar/${ren.data.id}`)).data.status, 'pago');
     assert.ok(!(await c.get('/api/auth/me')).data.account.blocked);

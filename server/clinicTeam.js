@@ -8,7 +8,7 @@
 //  • Agenda da clínica: todas as consultas dos profissionais numa tela só (por dia ou semana).
 //  • Financeiro da clínica: consultas e valores de cada profissional no mês.
 //  • O profissional pode sair da clínica quando quiser (a recepção da clínica deixa de ver a agenda dele).
-//  • Plano da clínica: R$ 49,90 a cada 30 dias, no Pix.
+//  • Plano da clínica: R$ 39,90 a cada 30 dias, no Pix (+ R$ 9,90 por recepcionista a mais).
 const crypto = require('node:crypto');
 const { db } = require('./db');
 const U = require('./util');
@@ -182,5 +182,13 @@ function clinicRating(clinicId) {
   return r.n ? { avg: Math.round(r.avg * 10) / 10, count: r.n } : null;
 }
 
-module.exports = { activeMembers, activeStaff, createProInvite, proInviteInfo, acceptProInvite, leave, clinicsOfPro,
+// Versão 3.4: a 1ª recepcionista é grátis; cada uma a mais soma R$ 9,90 na mensalidade da clínica (igual ao profissional)
+function billing(clinicId) {
+  const SEC = require('./secretary');
+  const n = activeStaff(clinicId).length;
+  const extras = Math.max(0, n - SEC.FREE);
+  return { count: n, free: SEC.FREE, extras, extra_cents: SEC.EXTRA_CENTS, total_extra_cents: extras * SEC.EXTRA_CENTS };
+}
+
+module.exports = { billing, activeMembers, activeStaff, createProInvite, proInviteInfo, acceptProInvite, leave, clinicsOfPro,
   createStaffInvite, staffInviteInfo, acceptStaffInvite, setStaffPerms, removeStaff, agenda, finance, clinicRating };

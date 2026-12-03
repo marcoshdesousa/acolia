@@ -1876,7 +1876,7 @@ test('feed: novidade primeiro (a mais nova no topo); as já vistas vêm misturad
   assert.equal(seq.length, 31, 'todas as 31 apareceram');
 });
 
-test('cadastro do profissional: escolhe o plano mensal de R$ 30 (plano inválido não passa) e o admin vê o plano', async () => {
+test('cadastro do profissional: escolhe o plano mensal de R$ 29,90 (plano inválido não passa) e o admin vê o plano', async () => {
   const mk = (plan, email, phone) => {
     const fd = new FormData();
     for (const [k, v] of Object.entries({ name: 'Paulo Plano Silva', profession: 'Psicanalista', cpf: cpfOf(Number(phone.slice(-4))), email, phone, state: 'SP', city: 'Campinas', specialties: '["Luto"]', birth_date: '1985-01-20', terms_accept: '1', terms_version: require('../server/terms').VERSION, terms_name: 'Paulo Plano Silva' })) fd.append(k, v);
@@ -1892,7 +1892,7 @@ test('cadastro do profissional: escolhe o plano mensal de R$ 30 (plano inválido
   const list = (await admin.get('/api/admin/professionals?status=pendente')).data;
   const it = (list.items || list).find((x) => x.code === code);
   const det = (await admin.get(`/api/admin/professionals/${it.id}`)).data;
-  assert.match(det.plan, /R\$ 30/);
+  assert.match(det.plan, /R\$ 29,90/);
   await admin.post(`/api/admin/professionals/${it.id}/delete`);
 });
 

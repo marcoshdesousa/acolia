@@ -29,7 +29,7 @@ function team(req) {
   const invites = db.prepare("SELECT token, name, created_at, expires_at FROM clinic_invites WHERE clinic_id = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC").all(cid);
   const staff = T.activeStaff(cid).map((s) => ({ id: s.secretary_id, name: s.name, login: s.login, phone: s.phone, last_login_at: s.last_login_at, perms: SEC.cleanPerms(s.perms) }));
   const staffInvites = db.prepare("SELECT token, name, created_at, expires_at FROM sec_invites WHERE clinic_id = ? AND used_at IS NULL AND expires_at > datetime('now') ORDER BY created_at DESC").all(cid);
-  return { members, invites, staff, staff_invites: staffInvites, perms: Object.entries(SEC.PERMS).map(([key, [label, help]]) => ({ key, label, help })), rating: T.clinicRating(cid) };
+  return { billing: T.billing(cid), members, invites, staff, staff_invites: staffInvites, perms: Object.entries(SEC.PERMS).map(([key, [label, help]]) => ({ key, label, help })), rating: T.clinicRating(cid) };
 }
 router.get('/team', (req, res) => res.json(team(req)));
 router.post('/invites', (req, res) => {
@@ -82,6 +82,12 @@ router.put('/profile', async (req, res) => {
   const doctors = hasDoctors ? C.parseDoctors(b.doctors ?? cur.doctors) : [];
   if (hasDoctors && !doctors.length) throw new U.HttpError(400, 'Escolha quais médicos atendem na clínica (ou marque que não tem).');
   const social = require('../social').fromBody(b, cur);
+  // Versão 3.4: áreas e tipos de profissional (o painel muda quando quiser)
+  if (b.areas !== undefined) {
+    const areas = C.parseAreas(b.areas, null);
+    const types = C.parseProTypes(b.pro_types ?? cur.pro_types, areas);
+    db.prepare('UPDATE clinics SET areas = ?, pro_types = ?, portal = ? WHERE id = ?').run(areas.join(','), JSON.stringify(types), areas[0], cur.id);
+  }
   db.prepare(`UPDATE clinics SET email = ?, phone = ?, state = ?, city = ?, city_norm = ?, address = ?, maps_url = ?, maps_query = ?, has_doctors = ?, doctors = ?,
       bio = ?, instagram = ?, tiktok = ?, x_handle = ?, youtube = ? WHERE id = ?`)
     .run(email, phone, state, city, U.norm(city), address, mapsUrl, mapsQuery, hasDoctors, JSON.stringify(doctors), U.cleanText(b.bio ?? cur.bio, 1500),

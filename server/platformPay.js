@@ -21,8 +21,8 @@ const fake = () => process.env.SYNCPAY_FAKE === '1';
 const configured = () => fake() || (!!process.env.SYNCPAY_CLIENT_ID && !!process.env.SYNCPAY_CLIENT_SECRET);
 
 // Valor de cada plano (em centavos) e quantos dias cada pagamento libera
-// Profissional: R$ 30,00. Clínica: R$ 49,90.
-const PRICES = { 'mensal-30': 3000, 'clinica-4990': 4990 };
+// Versão 3.4: profissional R$ 29,90; clínica R$ 39,90 (as chaves dos planos continuam as mesmas).
+const PRICES = { 'mensal-30': 2990, 'clinica-4990': 3990 };
 const DAYS = 30;
 
 db.exec(`CREATE TABLE IF NOT EXISTS platform_payments (
@@ -124,13 +124,15 @@ async function create({ role, userId, kind, plan, payer, withToken = false }) {
   if (!amountCents) throw new U.HttpError(400, 'Plano inválido.');
   // Versão 3.1: cada secretária além da 1ª (grátis) soma R$ 9,90 na mensalidade do profissional
   if (role === 'professional') amountCents += require('./secretary').billing(userId).total_extra_cents;
+  // Versão 3.4: na clínica, cada recepcionista além da 1ª também soma R$ 9,90
+  if (role === 'clinic') amountCents += require('./clinicTeam').billing(userId).total_extra_cents;
   // Já tem um Pix esperando (de menos de 12 h)? Reaproveita, em vez de gerar outro
   const open = db.prepare("SELECT * FROM platform_payments WHERE role = ? AND user_id = ? AND kind = ? AND amount_cents = ? AND status = 'pendente' AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(role, userId, kind, amountCents);
   let p = open;
   let secret = null;
   if (!p) {
-    const sec = role === 'professional' ? require('./secretary').billing(userId).extras : 0;
-    const description = `Acolia - ${kind === 'cadastro' ? 'Cadastro' : 'Mensalidade'} ${role === 'clinic' ? 'da clínica' : 'do profissional'}${sec ? ` + ${sec} secretária(s)` : ''} (${DAYS} dias)`;
+    const sec = role === 'professional' ? require('./secretary').billing(userId).extras : role === 'clinic' ? require('./clinicTeam').billing(userId).extras : 0;
+    const description = `Acolia - ${kind === 'cadastro' ? 'Cadastro' : 'Mensalidade'} ${role === 'clinic' ? 'da clínica' : 'do profissional'}${sec ? ` + ${sec} ${role === 'clinic' ? 'recepcionista(s)' : 'secretária(s)'}` : ''} (${DAYS} dias)`;
     const c = await providerCreate({ amountCents, description, payer, webhookUrl: fake() ? null : `${siteUrl()}/api/plataforma/pagamento/webhook` });
     const info = db.prepare('INSERT INTO platform_payments (role, user_id, kind, plan, amount_cents, identifier, pix_code) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(role, userId, kind, plan, amountCents, c.identifier, c.pix_code);

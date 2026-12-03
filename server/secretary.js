@@ -4,7 +4,7 @@
 //  • O profissional CONVIDA a secretária por um link (manda pelo WhatsApp). Ela abre o link, cria a própria
 //    conta (nome, e-mail, WhatsApp e senha) — ou entra com a conta que já tem — e passa a ajudar.
 //  • Várias secretárias por profissional. A 1ª é grátis; cada uma a mais custa R$ 9,90 por mês, somado à
-//    mensalidade do profissional (ex.: plano de R$ 30 + 1 secretária a mais = R$ 39,90), tudo no Pix.
+//    mensalidade do profissional (ex.: plano de R$ 29,90 + 1 secretária a mais = R$ 39,80), tudo no Pix.
 //  • Uma secretária pode ajudar VÁRIOS profissionais (quem divide consultório): ela troca de profissional
 //    no painel, sem sair.
 //  • Permissões por caixinha (o profissional liga e desliga): conversas, agenda e consultas, pacientes,
@@ -195,7 +195,8 @@ function findOrCreatePerson(b) {
     const name = U.cleanText(b.name, 120);
     if (!U.isFullName(name)) throw new U.HttpError(400, 'Informe o seu nome e sobrenome.');
     if (!U.isValidEmail(login)) throw new U.HttpError(400, 'Informe um e-mail válido (você vai entrar com ele).');
-    if (db.prepare('SELECT 1 FROM professionals WHERE email = ? OR email IN (?, ?)').get(login, `${login}#nutri`, `${login}#fisio`)) {
+    const others = require('./portals').KEYS.filter((k) => k !== 'psi').map((k) => `${login}#${k}`);
+    if (db.prepare(`SELECT 1 FROM professionals WHERE email = ? OR email IN (${others.map(() => '?').join(', ')})`).get(login, ...others)) {
       throw new U.HttpError(409, 'Este e-mail já é de uma conta de profissional. Use outro e-mail para a conta de secretária.');
     }
     const phone = U.onlyDigits(b.phone);

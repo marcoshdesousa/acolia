@@ -236,8 +236,8 @@ function indexPage(origin) {
     items: po.professions.map((label) => { const p = professionBySlug(slugify(label)); return { name: p.plural, path: `/profissionais/${p.slug}`, n: prosOf(label).length }; }),
   }));
   const body = groups.map((g) => linksSection(g.area, g.items)).join('');
-  return layout({ origin, path: '/profissionais', title: 'Profissionais de saúde: psicólogos, nutricionistas, fisioterapeutas e mais — Acolia',
-    desc: 'Encontre psicólogos, nutricionistas, fisioterapeutas, educadores físicos e outros profissionais de saúde. Converse pelo chat e marque consulta online ou presencial.',
+  return layout({ origin, path: '/profissionais', title: 'Profissionais de saúde: psicólogos, nutricionistas, fisioterapeutas, médicos, dentistas e mais — Acolia',
+    desc: 'Encontre psicólogos, nutricionistas, fisioterapeutas, médicos, dentistas e outros profissionais de saúde. Converse pelo chat e marque consulta online ou presencial.',
     h1: 'Profissionais de saúde na Acolia', lead: 'Mente, alimentação e movimento: escolha a profissão para ver os profissionais, por cidade, especialidade e plano de saúde.',
     body, crumbs: [{ name: 'Acolia', path: '/' }, { name: 'Profissionais', path: '/profissionais' }] });
 }
