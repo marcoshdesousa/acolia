@@ -350,3 +350,34 @@ test('Google Agenda: link secreto com as consultas (e link novo)', async () => {
   assert.equal((await fetch(base + path1)).status, 404);
   assert.equal((await client().get('/api/calendar-feed')).status, 401);
 });
+
+test('Google (SEO): robots, mapa do site, páginas de busca e perfil com dados estruturados', async () => {
+  const get = async (u) => { const r = await fetch(base + u); return { status: r.status, text: await r.text(), type: r.headers.get('content-type') }; };
+  let r = await get('/robots.txt');
+  assert.match(r.text, /Disallow: \/api\//);
+  assert.match(r.text, /Sitemap: .*\/sitemap\.xml/);
+  r = await get('/sitemap.xml');
+  assert.match(r.type, /xml/);
+  assert.match(r.text, /\/profissionais\/psicologo<\/loc>/);
+  assert.match(r.text, /\/profissionais\/psicologo\/campinas-sp<\/loc>/);
+  assert.match(r.text, /\/profissionais\/psicologo\/plano\/unimed<\/loc>/);
+  r = await get('/profissionais/psicologo/campinas-sp');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<h1 class="seo-h1">Psicólogos em Campinas - SP<\/h1>/);
+  assert.match(r.text, /Clara Consultorio Reis/);
+  assert.match(r.text, /"@type":"FAQPage"/);
+  assert.doesNotMatch(r.text, /noindex/);
+  r = await get('/profissionais/nutricionista');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /noindex/, 'página sem ninguém fica fora do Google');
+  assert.equal((await get('/profissionais/nao-existe')).status, 404);
+  r = await get('/profissionais');
+  assert.match(r.text, /Psicólogos/);
+  // Perfil: conteúdo no servidor e dados estruturados (nota só com avaliação de verdade)
+  const slug = (await client().get(`/api/professionals/${C.id}`)).data.slug;
+  r = await get(`/${slug}`);
+  assert.match(r.text, /application\/ld\+json/);
+  assert.match(r.text, /"aggregateRating"/);
+  assert.match(r.text, /data-ssr/);
+  assert.match(r.text, /rel="canonical"/);
+});

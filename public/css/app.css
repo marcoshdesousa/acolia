@@ -1895,3 +1895,37 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .rec-appts { display: flex; gap: 6px; flex-wrap: wrap; }
 .rec-search { width: 100%; }
 .rec-lock { display: flex; gap: 8px; align-items: center; }
+
+/* Versão 2.9: páginas para o Google */
+.seo-main { padding-top: 18px; padding-bottom: 40px; max-width: 920px; display: grid; gap: 18px; }
+.seo-crumbs { font-size: .85rem; color: #6b7c77; display: flex; flex-wrap: wrap; gap: 6px; }
+.seo-crumbs a { color: #2e5a4f; }
+.seo-h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); margin: 0; line-height: 1.2; color: #22332f; }
+.seo-lead { margin: 0; font-size: 1.05rem; color: #3d4f4a; }
+.seo-list { display: grid; gap: 12px; }
+.seo-card { position: relative; display: grid; grid-template-columns: 88px 1fr; gap: 14px; align-items: start; padding: 14px; }
+.seo-card-link { position: absolute; inset: 0; z-index: 1; }
+.seo-card h3 { margin: 0; font-size: 1.1rem; }
+.seo-card h3 a { color: #22332f; text-decoration: none; }
+.seo-photo { width: 88px; height: 88px; border-radius: 16px; object-fit: cover; background: #e7efeb; display: grid; place-items: center; font-weight: 800; color: #2e5a4f; font-size: 1.4rem; }
+.seo-prof { color: #8a6a55; font-weight: 700; font-size: .92rem; }
+.seo-rating { font-size: .9rem; margin-top: 2px; }
+.seo-rating span[aria-hidden] { color: #e0a526; }
+.seo-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.seo-tags span { font-size: .78rem; padding: 3px 8px; border-radius: 99px; background: #eef2f0; font-weight: 700; }
+.seo-info { min-width: 0; }
+.seo-faq details { border: 1px solid var(--line, #e3e8e6); border-radius: 12px; padding: 10px 14px; background: #fff; margin-top: 8px; }
+.seo-faq summary { font-weight: 700; cursor: pointer; }
+.seo-faq p { margin: 8px 0 0; color: #3d4f4a; }
+.seo-links h2, .seo-faq h2 { font-size: 1.15rem; margin: 0 0 8px; }
+.seo-links div { display: flex; flex-wrap: wrap; gap: 6px; }
+.seo-links a { font-size: .88rem; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line, #dfe6e3); background: #fff; color: #2e403c; text-decoration: none; }
+.seo-links small { color: #6b7c77; }
+.seo-cta { background: linear-gradient(135deg, #eef4f1, #fff); }
+.seo-cta h2 { margin: 0 0 6px; font-size: 1.2rem; }
+.seo-foot { padding-bottom: 30px; }
+.seo-profile { display: grid; gap: 6px; }
+.seo-profile h1 { margin: 0; font-size: 1.5rem; }
+.seo-profile h2 { margin: 8px 0 0; font-size: 1.05rem; }
+.seo-profile p { margin: 0; white-space: pre-line; }
+@media (max-width: 480px) { .seo-card { grid-template-columns: 64px 1fr; } .seo-photo { width: 64px; height: 64px; } }

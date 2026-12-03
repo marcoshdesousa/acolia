@@ -165,6 +165,7 @@ function createApp() {
     }));
   });
   // Páginas, CSS e JS já compactados (Brotli/gzip) e imagens com cache no aparelho
+  app.use(require('./seo').router); // páginas para o Google, sitemap.xml e robots.txt (versão 2.9)
   app.use(require('./compress').staticCompressed(pub));
   app.use(express.static(pub, { extensions: ['html'], maxAge: '1d' }));
   // Publicação compartilhada (aviãozinho): qualquer pessoa vê. A página já sai com a prévia
@@ -200,7 +201,7 @@ function createApp() {
   app.get(/^\/([a-zA-Z0-9-]{3,40})\/?$/, (req, res, next) => {
     const { db } = require('./db');
     const slug = req.params[0].toLowerCase();
-    const p = db.prepare("SELECT name, profession, registry, city, state, status FROM professionals WHERE slug = ? AND status <> 'excluido'").get(slug);
+    const p = db.prepare("SELECT * FROM professionals WHERE slug = ? AND status <> 'excluido'").get(slug);
     if (!p) {
       // Clínica: site.com/<slug> abre o perfil da clínica
       const c = db.prepare("SELECT name, city, state FROM clinics WHERE slug = ? AND status <> 'excluido'").get(slug);
@@ -212,15 +213,19 @@ function createApp() {
     }
     const official = p.status === 'oficial';
     const title = U.cleanText(official ? `${p.name} — perfil oficial | Acolia` : `${p.name} — ${p.profession} | Acolia`, 160).replace(/[<>&"]/g, '');
+    // Versão 2.9: conteúdo e dados estruturados para o Google (perfis de demonstração ficam fora)
+    const seo = official ? { head: '', body: '' } : require('./seo').profileSeo(p, `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`);
     const desc = U.cleanText(official ? 'Perfil oficial da Acolia: saúde mental ao seu alcance. Veja as publicações.'
-      : `${p.profession}${p.registry ? ` (${p.registry})` : ''}. Veja o perfil e agende sua consulta online pela Acolia.`, 300).replace(/[<>&"]/g, '');
+      : seo.description || `${p.profession}${p.registry ? ` (${p.registry})` : ''}. Veja o perfil e agende sua consulta online pela Acolia.`, 300).replace(/[<>&"]/g, '');
     const html = profileHtml
       .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>
   <meta name="description" content="${desc}">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${desc}">
   <meta property="og:image" content="/img/app-icon-512.png">
-  <meta property="og:type" content="profile">`)
+  <meta property="og:type" content="profile">
+  ${seo.head}`)
+      .replace('<div data-profile><div class="spinner"></div></div>', `<div data-profile>${seo.body || '<div class="spinner"></div>'}</div>`)
       .replace('<body>', `<body data-slug="${slug}">`);
     res.type('html').send(html);
   });
