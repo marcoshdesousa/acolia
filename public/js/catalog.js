@@ -143,10 +143,11 @@
                 <option value="200">Até R$ 200</option><option value="300">Até R$ 300</option>
               </select></div>
           </div></details>
-          <div class="row finder-actions hidden" data-actions>
-            <button class="btn" type="submit">${ic('search')} Ver profissionais <span class="nav-badge filter-count" data-count></span></button>
-            <button class="btn ghost" type="button" data-clear>Limpar</button>
-          </div>
+        </div>
+        <!-- O botão aparece desde o começo: sem escolher nada, mostra todos; cada escolha deixa a busca mais específica -->
+        <div class="row finder-actions" data-actions>
+          <button class="btn" type="submit">${ic('search')} Ver profissionais <span class="nav-badge filter-count" data-count></span></button>
+          <button class="btn ghost" type="button" data-clear>Limpar</button>
         </div>
       </form>
       ${finderOnly ? '' : '<p class="muted small" data-hint style="margin:12px 0"></p><div class="pro-grid" data-grid><div class="spinner"></div></div>'}`;
@@ -177,13 +178,13 @@
       if (!quiet) { if (finderOnly) showCount(); else load(); }
     }
     $$('[data-day]', root).forEach((b) => b.addEventListener('click', () => setDay(b.dataset.day)));
-    // O tipo de profissional aparece depois da área; "Quer algo mais específico?", "Mais filtros" e o botão de
-    // pesquisar, só depois de escolher o tipo de profissional (antes disso a busca fica vaga demais)
+    // O tipo de profissional aparece depois da área; "Quer algo mais específico?" e "Mais filtros", só depois de
+    // escolher o tipo de profissional. O botão "Ver profissionais" fica sempre (sem nada escolhido, mostra todos).
     const syncProfField = () => {
       const area = !!form.portal.value;
       const prof = area && !!form.profession.value;
       $('[data-prof-field]', root).classList.toggle('hidden', !area);
-      ['[data-sp-wrap]', '[data-more]', '[data-actions]'].forEach((sel) => $(sel, root).classList.toggle('hidden', !prof));
+      ['[data-sp-wrap]', '[data-more]'].forEach((sel) => $(sel, root).classList.toggle('hidden', !prof));
     };
     // Versão 2.3: tudo pelo "Filtrar". Área (saúde mental, nutrição, movimento) → profissões daquela área →
     // especialidades daquela área. Escolher só a profissão já marca a área dela.

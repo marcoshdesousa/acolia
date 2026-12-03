@@ -623,4 +623,11 @@ test('busca (3.5): presencial só quem tem consultório; teleconsulta quem atend
   assert.ok(!pres.includes(S.id), 'sem consultório não aparece no presencial');
   const online = await ids('modo=online&state=todos');
   assert.ok(online.includes(S.id));
+  // Ordem na teleconsulta: quem tem horário livre vem antes de quem não tem agenda (só online e sem agenda: depois)
+  const G = require('../server/agenda');
+  const { db } = require('../server/db');
+  const cid = C.me.id || C.id;
+  const cFree = !!G.nextAvailableFor(db.prepare('SELECT * FROM professionals WHERE id = ?').get(cid), null);
+  const sFree = !!G.nextAvailableFor(db.prepare('SELECT * FROM professionals WHERE id = ?').get(S.id), null);
+  if (cFree && !sFree) assert.ok(online.indexOf(cid) < online.indexOf(S.id), JSON.stringify({ online, cid, sid: S.id }));
 });

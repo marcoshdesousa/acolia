@@ -171,8 +171,25 @@ router.get('/professionals', (req, res) => {
   else {
     // Ordem aleatória (as três áreas misturadas); o paciente vê primeiro quem é da cidade dele
     const rnd = new Map(rows.map((p) => [p.id, Math.random()]));
+    // Versão 3.5: com presencial ou teleconsulta escolhido, primeiro quem trabalha SÓ daquele jeito (só online /
+    // só presencial) e tem horário livre; sem horário livre (agenda cheia ou sem agenda), os outros vêm antes.
+    // O paciente escolhe quem quiser: é só a ordem.
+    const G = require('../agenda');
+    const rank = new Map();
+    if (modo === 'presencial' || modo === 'online') {
+      for (const p of rows) {
+        const dedicated = modo === 'online' ? !G.presencialOpen(p) : p.agenda_on === 0;
+        let free = false;
+        try { free = !!G.nextAvailableFor(p, me ? me.id : null); } catch { free = false; }
+        rank.set(p.id, free ? (dedicated ? 0 : 1) : (dedicated ? 2 : 3));
+      }
+    }
+    const byMode = (a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0);
     // Versão 3.4: com o selo de verificado (a equipe conferiu os dados), aparece antes
-    rows.sort((a, b) => near(a) - near(b) || (b.verified ? 1 : 0) - (a.verified ? 1 : 0) || rnd.get(a.id) - rnd.get(b.id));
+    const byVerified = (a, b) => (b.verified ? 1 : 0) - (a.verified ? 1 : 0);
+    // Teleconsulta: a cidade importa menos (atende de qualquer lugar); presencial: perto primeiro
+    if (modo === 'online') rows.sort((a, b) => byMode(a, b) || near(a) - near(b) || byVerified(a, b) || rnd.get(a.id) - rnd.get(b.id));
+    else rows.sort((a, b) => near(a) - near(b) || byMode(a, b) || byVerified(a, b) || rnd.get(a.id) - rnd.get(b.id));
   }
 
   try { require('../stats').searched(req, rows.map((p) => p.id)); } catch (e) { console.warn('[estatísticas]', e.message); }
