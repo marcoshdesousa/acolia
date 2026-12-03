@@ -78,7 +78,7 @@
     const pop = document.createElement('div');
     pop.className = 'qr-pop';
     pop.setAttribute('role', 'menu');
-    pop.innerHTML = `<div class="qr-pop-head"><b>Mensagens prontas</b><a href="/painel#perfil" data-qr-edit class="small">Editar</a></div>
+    pop.innerHTML = `<div class="qr-pop-head"><b>Mensagens prontas</b><a href="/painel#conta" data-qr-edit class="small">Editar</a></div>
       ${d.items.length ? d.items.map((t, i) => `<button type="button" role="menuitem" data-qr-pick="${i}">${esc(t)}</button>`).join('')
         : '<p class="small muted" style="margin:6px 4px">Você ainda não tem mensagens prontas. Crie em <b>Meu perfil</b> (até 10).</p>'}`;
     form.appendChild(pop);

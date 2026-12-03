@@ -75,7 +75,7 @@
     if ($('[data-my-code]')) $('[data-my-code]').textContent = me.code || '';
     if ($('[data-my-code2]')) $('[data-my-code2]').textContent = me.code || '';
     // (a engrenagem da secretária não tem esses campos)
-    if ($('[data-sub]')) $('[data-sub]').textContent = fmtDate(me.subscription_until);
+    if ($('[data-sub-until]')) $('[data-sub-until]').textContent = fmtDate(me.subscription_until);
     // Mensalidade pelo Pix da Acolia (quando ligado): +30 dias na hora (a secretária não vê)
     if ($('[data-pay-month]') && !auth.secretary) {
       Acolia.platformPixOn().then((on) => {
@@ -603,7 +603,7 @@
   const setUnread = (n) => $$('[data-unread]').forEach((el) => { el.textContent = n ? String(n) : ''; });
   // Consultas: aviso fixo da próxima consulta ("Ver" abre a página Consultas) e a agenda
   AcoliaAgenda.setContext({ role: 'professional', onGoChat: (id) => { location.hash = `conversas/${id}`; } });
-  AcoliaAgenda.mountBar({ role: 'professional', socket, onSee: () => { location.hash = 'atendimento'; }, secretary: isSec ? { proName: me.name } : null });
+  AcoliaAgenda.mountBar({ role: 'professional', socket, onSee: () => { location.hash = 'agenda'; }, secretary: isSec ? { proName: me.name } : null });
   // A equipe conferiu os dados e deu o selo: "Você é verificado!" (aparece uma vez)
   if (!isSec && me.verified && !me.verified_seen) {
     setTimeout(async () => {
@@ -697,35 +697,134 @@
     } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   }
 
+  // ---------- Início (versão 3.3): o dia do profissional numa tela só ----------
+  async function renderHome() {
+    const box = $('[data-home]');
+    if (!box) return;
+    if (!box.innerHTML) box.innerHTML = '<div class="spinner"></div>';
+    const [ap, fin, qa, st] = await Promise.all([
+      api('/api/agenda/appointments').catch(() => ({ items: [] })),
+      api('/api/professional/finance').catch(() => null),
+      api('/api/qa/for-pro?limit=1').catch(() => null),
+      api('/api/professional/stats').catch(() => null),
+    ]);
+    const now = Date.now();
+    const todayStr = new Date(now - 3 * 3600e3).toISOString().slice(0, 10);
+    const live = (ap.items || []).filter((a) => ['confirmada', 'aguardando_paciente', 'aguardando_pagamento', 'aguardando_pix'].includes(a.status) && Date.parse(a.end_at) > now)
+      .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
+    const today = live.filter((a) => a.date === todayStr);
+    const waiting = live.filter((a) => a.status !== 'confirmada');
+    const next = live.filter((a) => a.date !== todayStr).slice(0, 3);
+    const hour = new Date(now - 3 * 3600e3).getUTCHours();
+    const hello = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+    const dateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' });
+    const unread = Number($('[data-unread]')?.textContent || 0);
+    const P = fin?.period;
+    const apptRow = (a) => `<a class="hm-appt" href="#agenda">
+        <b class="hm-time">${esc(a.time)}${a.date !== todayStr ? `<small>${esc(a.date.split('-').reverse().slice(0, 2).join('/'))}</small>` : ''}</b>
+        ${avatar(a.patient.name, a.patient.photo, 'sm')}
+        <span class="grow" style="min-width:0"><b>${esc(a.patient.name)}</b><small class="muted">${a.modality === 'presencial' ? 'Presencial' : 'Online'} · ${a.minutes} min${a.status !== 'confirmada' ? ' · <span class="hm-warn">esperando</span>' : ''}</small></span>
+        ${a.can?.enter_call && a.call_code ? `<span class="btn sm">Entrar</span>` : '<span class="muted" aria-hidden="true">›</span>'}</a>`;
+    const todo = [];
+    if (unread) todo.push(`<a href="#conversas">${ICONS.chat}<span><b>${unread}</b> mensage${unread === 1 ? 'm nova' : 'ns novas'}</span></a>`);
+    if (waiting.length) todo.push(`<a href="#agenda">${ICONS.calendar}<span><b>${waiting.length}</b> consulta${waiting.length === 1 ? '' : 's'} esperando confirmação</span></a>`);
+    if (qa?.total) todo.push(`<a href="#perfil/perguntas">${ICONS.qa || ICONS.chat}<span><b>${qa.total}</b> pergunta${qa.total === 1 ? '' : 's'} de pacientes para responder</span></a>`);
+    const daysLeft = me.subscription_until ? Math.ceil((Date.parse(`${me.subscription_until}T23:59:59-03:00`) - now) / 864e5) : null;
+    if (daysLeft != null && daysLeft <= 5) todo.push(`<a href="#financeiro/mensalidade">${ICONS.money}<span>${daysLeft < 0 ? 'Sua mensalidade <b>venceu</b>' : `Sua mensalidade vence em <b>${daysLeft} dia${daysLeft === 1 ? '' : 's'}</b>`}</span></a>`);
+    box.innerHTML = `
+      <div class="hm-head"><div><h1 class="pv-title" style="margin:0">${hello}, ${esc(me.name.split(' ')[0])}!</h1><p class="muted" style="margin:2px 0 0">${esc(dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1))}</p></div></div>
+      <div class="hm-actions">
+        <a class="hm-act" href="#chamadas">${ICONS.video}<b>Criar chamada</b><small>Link pelo WhatsApp</small></a>
+        <a class="hm-act" href="#agenda" data-home-book>${ICONS.calendar}<b>Marcar consulta</b><small>Para um paciente</small></a>
+        <a class="hm-act" href="#conversas">${ICONS.chat}<b>Mensagens</b><small>${unread ? `${unread} nova${unread === 1 ? '' : 's'}` : 'Conversas'}</small></a>
+        <button type="button" class="hm-act" data-home-link>${ICONS.copy}<b>Meu link</b><small>Copiar para divulgar</small></button>
+      </div>
+      ${todo.length ? `<div class="card stack hm-todo"><h2 class="hm-h">Para você ver</h2>${todo.join('')}</div>` : ''}
+      <div class="hm-grid">
+        <div class="card stack"><div class="row between"><h2 class="hm-h">Hoje</h2><a class="small" href="#agenda">Ver agenda ›</a></div>
+          ${today.length ? today.map(apptRow).join('') : '<p class="muted small" style="margin:0">Nenhuma consulta hoje.</p>'}
+          ${next.length ? `<h3 class="hm-sub">Próximas</h3>${next.map(apptRow).join('')}` : ''}</div>
+        <div class="card stack"><div class="row between"><h2 class="hm-h">Este mês</h2><a class="small" href="#financeiro">Financeiro ›</a></div>
+          <div class="hm-nums">
+            <div><b>${P ? money(P.recebido_cents) : '—'}</b><small>recebido</small></div>
+            <div><b>${P ? money(P.a_confirmar_cents) : '—'}</b><small>a confirmar</small></div>
+            <div><b>${P ? P.realizadas : '—'}</b><small>consultas realizadas</small></div>
+            <div><b>${st ? st.totals.view : '—'}</b><small>visitas no perfil (30 dias)</small></div>
+          </div>
+          <a class="small" href="#perfil/desempenho">Ver desempenho do perfil ›</a></div>
+      </div>
+      <p class="small muted center" style="margin-top:14px"><a href="#profissionais">Ver outros profissionais da Acolia</a></p>`;
+    $('[data-home-link]', box)?.addEventListener('click', () => { copyText(`${location.origin}/${me.slug || ''}`); toast('Link copiado! Cole no Instagram ou no WhatsApp.'); });
+    $('[data-home-book]', box)?.addEventListener('click', () => setTimeout(() => $('[data-appts] [data-pro-book], [data-appts] .btn')?.focus(), 300));
+  }
+
   // ---------- Rotas ----------
+  // Versão 3.3: cada assunto numa aba (Início, Agenda, Mensagens, Chamadas, Pacientes, Financeiro, Meu perfil,
+  // Configurações) e, dentro, sub-abas (#agenda/horarios, #financeiro/receber, #perfil/avaliacoes…).
+  // Os links antigos (#atendimento, #atendimento/perguntas) continuam funcionando.
   let calFeedMounted = false; // Google Agenda (versão 2.8)
+  const refreshQa = () => window.AcoliaQA?.renderProCard($('[data-qa-card]'), (o) => window.AcoliaQA.openPro({ ...o, onDone: refreshQa }));
+  function showSub(view, want) {
+    const sec = $(`[data-view="${view}"]`);
+    const tabs = sec && $('[data-subtabs]', sec);
+    if (!tabs) return null;
+    const panels = $$('[data-subpanel]', sec);
+    const keys = panels.map((p) => p.dataset.subpanel);
+    $$('[data-sub]', tabs).forEach((b) => { if (!keys.includes(b.dataset.sub)) b.remove(); });
+    const k = keys.includes(want) ? want : keys[0];
+    panels.forEach((p) => { p.hidden = p.dataset.subpanel !== k; });
+    $$('[data-sub]', tabs).forEach((b) => { b.classList.toggle('on', b.dataset.sub === k); b.setAttribute('aria-selected', String(b.dataset.sub === k)); });
+    tabs.hidden = keys.length < 2;
+    return k;
+  }
+  $$('[data-subtabs]').forEach((tabs) => tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sub]');
+    if (b) location.hash = `${tabs.dataset.subtabs}/${b.dataset.sub}`;
+  }));
   function route() {
-    const [view, arg] = (location.hash.slice(1) || 'atendimento').split('/');
+    // Links antigos
+    const h = location.hash.slice(1);
+    if (/^atendimento\/perguntas/.test(h)) { history.replaceState(null, '', `#perfil/perguntas/${h.split('/')[2] || 'abrir'}`); }
+    else if (/^atendimento/.test(h)) history.replaceState(null, '', '#agenda');
+    const home = isSec ? 'agenda' : 'inicio';
+    const [view, arg, arg2] = (location.hash.slice(1) || home).split('/');
     const sp = auth.secretary?.perms || {};
-    const views = ['profissionais', 'verpro', ...(isSec && !sp.chat ? [] : ['conversas']), 'atendimento', 'perfil', 'conta', ...(isSec ? (sp.financeiro ? ['financeiro'] : []) : ['chamadas', 'financeiro'])];
-    const v = views.includes(view) ? view : 'atendimento';
+    const views = ['profissionais', 'verpro', 'clinicas', 'agenda', 'perfil', 'conta', ...(isSec && !sp.chat ? [] : ['conversas']),
+      ...(isSec ? [...(sp.financeiro ? ['financeiro'] : []), ...(sp.pacientes ? ['pacientes'] : [])] : ['inicio', 'chamadas', 'financeiro', 'pacientes'])];
+    const v = views.includes(view) && $(`[data-view="${view}"]`) ? view : home;
     $$('[data-view]').forEach((s) => s.classList.toggle('hidden', s.dataset.view !== v));
     $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (v === 'verpro' ? 'profissionais' : v)));
+    const sub = showSub(v, arg);
+    window.scrollTo(0, 0);
+    if (v === 'inicio') renderHome().catch((e) => toast(e.message, 'error'));
     if (v === 'profissionais' && !catalogMounted) {
       catalogMounted = true;
       AcoliaCatalog.mount($('[data-catalog]'), { loggedIn: false, viewerRole: 'professional', excludeId: me.id, profileHref: (p) => `#verpro/${p.id}` });
     }
     if (v === 'verpro' && arg) showPro(Number(arg));
-    if (v === 'chamadas') { callsPage?.load(); renderCallsNew(); }
-    if (v === 'financeiro') loadFinance().catch((e) => toast(e.message, 'error'));
+    if (v === 'agenda') {
+      agendaPro.load();
+      if (sub === 'google' && !isSec && !calFeedMounted) { calFeedMounted = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'professional' }); }
+    }
+    if (v === 'chamadas') { callsPage?.load(); renderCallsNew(); loadCalls().catch((e) => toast(e.message, 'error')); }
+    if (v === 'pacientes') loadMyPatients().catch((e) => toast(e.message, 'error'));
+    if (v === 'financeiro') {
+      if (sub === 'relatorio') loadFinance().catch((e) => toast(e.message, 'error'));
+      if (sub === 'receber') agendaPro.load();
+    }
     if (v === 'perfil') {
-      renderPhotos();
-      // Seu desempenho e avaliações (versão 2.7): carrega toda vez que abre (os números mudam)
-      if (!isSec && window.AcoliaReviews) { AcoliaReviews.mountStats($('[data-stats-card]')); AcoliaReviews.mountProReviews($('[data-reviews-card]')); }
+      if (sub === 'editar') renderPhotos();
+      // Desempenho e avaliações (versão 2.7): carrega toda vez que abre (os números mudam)
+      if (!isSec && window.AcoliaReviews) {
+        if (sub === 'desempenho') AcoliaReviews.mountStats($('[data-stats-card]'));
+        if (sub === 'avaliacoes') AcoliaReviews.mountProReviews($('[data-reviews-card]'));
+      }
+      // Perguntas de pacientes (versão 3.0): #perfil/perguntas/abrir (ou /id) abre a tela de responder
+      if (sub === 'perguntas' && !isSec) {
+        refreshQa();
+        if (arg2) { history.replaceState(null, '', '#perfil/perguntas'); window.AcoliaQA?.openPro({ id: arg2 === 'abrir' ? null : arg2, onDone: refreshQa }); }
+      }
     }
-    // Perguntas de pacientes (versão 3.0): cartão em Consultas; #atendimento/perguntas[/id] abre a tela de responder
-    if (v === 'atendimento' && !isSec) {
-      const refreshQa = () => window.AcoliaQA?.renderProCard($('[data-qa-card]'), (o) => window.AcoliaQA.openPro({ ...o, onDone: refreshQa }));
-      refreshQa();
-      if (arg === 'perguntas') { const qid = location.hash.split('/')[2] || null; history.replaceState(null, '', '#atendimento'); window.AcoliaQA?.openPro({ id: qid, onDone: refreshQa }); }
-    }
-    if (v === 'atendimento' && !isSec && !calFeedMounted) { calFeedMounted = true; window.AcoliaCalendarFeed?.mount($('[data-calfeed-card]'), { role: 'professional' }); }
-    if (v === 'atendimento') { agendaPro.load(); loadCalls().catch((e) => toast(e.message, 'error')); loadMyPatients().catch((e) => toast(e.message, 'error')); }
     if (v === 'conversas') {
       if (arg === 'suporte') { if (!chat.current?.support) chat.openSupport(); } else if (arg && chat.current?.id !== Number(arg)) chat.open(Number(arg)); // Suporte Acolia: #…/suporte
       if (!arg && chat.current) chat.close();

@@ -653,7 +653,7 @@
     $('[data-ended-title]').textContent = isError ? 'Não foi possível continuar' : canRejoin ? 'Você saiu' : 'Atendimento finalizado';
     $('[data-ended-msg]').textContent = message || 'Atendimento finalizado. O código do paciente não pode mais ser usado.';
     const actions = $('[data-ended-actions]');
-    if (S.role === 'host') actions.innerHTML = '<a class="btn" href="/painel#atendimento">Voltar ao painel</a>';
+    if (S.role === 'host') actions.innerHTML = '<a class="btn" href="/painel#chamadas">Voltar ao painel</a>';
     else if (canRejoin) actions.innerHTML = '<button class="btn" data-rejoin>Voltar ao atendimento</button><a class="btn secondary" href="/">Início</a>';
     $('[data-rejoin]')?.addEventListener('click', () => { location.href = `/atendimento?codigo=${encodeURIComponent(S.code)}`; });
   }

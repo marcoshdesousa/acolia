@@ -104,7 +104,7 @@
     if (!perms.chat) hideNav('conversas');
     if (!perms.financeiro) hideNav('financeiro');
     hideNav('chamadas');
-    if (!perms.pacientes) $('[data-my-patients]')?.remove();
+    if (!perms.pacientes) hideNav('pacientes');
     if (!perms.agenda) {
       $('[data-agenda-card]')?.insertAdjacentHTML('beforebegin', '<div class="notice small">Você vê a agenda, mas o profissional não liberou marcar ou mudar consultas para você.</div>');
     }

@@ -56,7 +56,7 @@ function run(G) {
     const title = kind === '1d' ? 'Lembrete: sua consulta é amanhã' : 'Lembrete: sua consulta é daqui a 1 hora';
     const push = require('./push');
     push.notify('patient', pat.id, { title, body: forPatient.charAt(0).toUpperCase() + forPatient.slice(1), url: `/app#chat/${a.conversation_id || ''}` });
-    push.notify('professional', pro.id, { title, body: forPro.charAt(0).toUpperCase() + forPro.slice(1), url: '/painel#atendimento' });
+    push.notify('professional', pro.id, { title, body: forPro.charAt(0).toUpperCase() + forPro.slice(1), url: '/painel#agenda' });
   }
 }
 

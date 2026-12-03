@@ -358,7 +358,7 @@ function qaPage(origin, key) {
     <h2 class="seo-ans-title">${answered ? `${q.answers.length} resposta${q.answers.length === 1 ? '' : 's'} de profissionais` : 'Ainda sem resposta'}</h2>
     ${answered ? ansHtml : '<p class="muted">Os profissionais da área já foram avisados. Volte em breve.</p>'}
     <p class="small muted">As respostas são informativas e não substituem uma consulta. Em crise ou risco de vida, ligue para o CVV 188 ou o SAMU 192.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap">${ASK}<a class="btn secondary" href="/perguntas">Ver outras perguntas</a><a class="btn ghost" href="/painel#atendimento/perguntas/${q.id}">Sou profissional: responder</a></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${ASK}<a class="btn secondary" href="/perguntas">Ver outras perguntas</a><a class="btn ghost" href="/painel#perfil/perguntas/${q.id}">Sou profissional: responder</a></div>
     ${related.length ? `<section class="seo-links"><h2>Perguntas parecidas</h2><div class="seo-list">${related.map(qaItemHtml).join('')}</div></section>` : ''}`;
   const ld = answered ? [{
     '@context': 'https://schema.org', '@type': 'QAPage',

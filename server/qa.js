@@ -130,7 +130,7 @@ function notifyPros(q) {
     rt.emit(`professional:${p.id}`, 'social:notification', { id: Number(info.lastInsertRowid), type: 'qa_question' });
     if (Date.now() - (lastPush.get(p.id) || 0) > 6 * 3600e3) {
       lastPush.set(p.id, Date.now());
-      require('./push').notify('professional', p.id, { title: 'Nova pergunta de paciente', body: q.title.slice(0, 120), url: '/painel#atendimento/perguntas', tag: 'qa-nova' });
+      require('./push').notify('professional', p.id, { title: 'Nova pergunta de paciente', body: q.title.slice(0, 120), url: '/painel#perfil/perguntas/abrir', tag: 'qa-nova' });
     }
   }
 }

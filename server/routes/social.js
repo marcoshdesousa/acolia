@@ -725,7 +725,7 @@ function notifOut(n) {
     text = n.type === 'qa_question' ? `Nova pergunta de paciente: ${q ? q.title.slice(0, 90) : ''}` : `${a ? a.name : 'Um profissional'} respondeu a sua pergunta: ${q ? q.title.slice(0, 80) : ''}`;
     showActor = n.type === 'qa_answer';
     return { id: n.id, type: n.type, text, created_at: n.created_at, read: !!n.read_at, actor: showActor && a ? a : null, post: null,
-      url: q ? (n.type === 'qa_question' ? '/painel#atendimento/perguntas' : `/app#perguntas/${q.id}`) : null };
+      url: q ? (n.type === 'qa_question' ? '/painel#perfil/perguntas/abrir' : `/app#perguntas/${q.id}`) : null };
   } else text = 'Nova atividade.';
   const post = n.post_id ? db.prepare('SELECT id, image FROM posts WHERE id = ?').get(n.post_id) : null;
   return {

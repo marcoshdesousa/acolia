@@ -79,7 +79,7 @@ function feed(role, userId, host) {
       role === 'professional' ? `Paciente: ${shortName(a.pat_name)}` : `${a.pro_name} (${a.profession})`,
       `Pagamento: ${B.billingLabel(a)}`,
       a.modality === 'presencial' ? '' : 'Online: a chamada de vídeo abre na conversa da Acolia 5 minutos antes.',
-      role === 'professional' ? `Abrir: https://${host}/painel#atendimento` : `Abrir: https://${host}/app#chat/${a.conversation_id || ''}`,
+      role === 'professional' ? `Abrir: https://${host}/painel#agenda` : `Abrir: https://${host}/app#chat/${a.conversation_id || ''}`,
     ].filter(Boolean).join('\n');
     lines.push('BEGIN:VEVENT', `UID:consulta-${a.id}@acolia`, `DTSTAMP:${stamp(a.updated_at || a.created_at || new Date().toISOString())}`,
       `DTSTART:${stamp(a.start_at)}`, `DTEND:${stamp(a.end_at)}`, fold(`SUMMARY:${text(summary)}`), fold(`DESCRIPTION:${text(desc)}`),
