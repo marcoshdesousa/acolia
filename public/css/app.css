@@ -2085,3 +2085,17 @@ img[src="/img/acolia-icone.png"] { border-radius: 24%; object-fit: cover !import
 .ty-group { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; margin-bottom: 8px; }
 .chip-btn.sm { font-size: .82rem; padding: 5px 10px; }
 .cl-areas { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+/* Versão 3.5: busca em passos (presencial ou teleconsulta → onde → área → profissional → quando) */
+.fd-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.fd-mode { display: grid; justify-items: center; gap: 4px; padding: 16px 10px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface, #fff); color: var(--text); font: inherit; cursor: pointer; text-align: center; transition: border-color .15s, background .15s; }
+.fd-mode svg { color: var(--primary); margin-bottom: 2px; }
+.fd-mode b { font-size: 1.05rem; }
+.fd-mode small { color: var(--muted); font-size: .8rem; line-height: 1.25; }
+.fd-mode:hover { border-color: var(--primary); }
+.fd-mode.on { border-color: var(--primary); background: var(--primary-soft, #e6efeb); box-shadow: inset 0 0 0 1px var(--primary); }
+.fd-rest { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.fd-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-more { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0 2px; }
+.fd-more > summary { cursor: pointer; font-weight: 700; }
+.fd-more[open] > summary { margin-bottom: 6px; }

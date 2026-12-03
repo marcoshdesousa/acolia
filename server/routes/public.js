@@ -119,6 +119,12 @@ router.get('/professionals', (req, res) => {
   const X = require('../profileExtras');
   const g = X.gender(req.query.gender);
   if (g) rows = rows.filter((p) => p.gender === g);
+  // Versão 3.5: presencial (tem consultório e a presencial ligada) ou teleconsulta (não desligou o online)
+  const modo = String(req.query.modo || '');
+  if (modo === 'presencial' || modo === 'online') {
+    const G = require('../agenda');
+    rows = rows.filter((p) => (modo === 'presencial' ? G.presencialOpen(p) : !(p.agenda_on === 0 && G.presencialOpen(p))));
+  }
   // Particular ou plano de saúde (com o plano escolhido)
   if (req.query.pay === 'plano') {
     rows = rows.filter((p) => p.accepts_insurance);

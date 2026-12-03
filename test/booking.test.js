@@ -614,3 +614,13 @@ test('clínicas (3.2): convida profissional e recepção pelo link, agenda e fin
   assert.equal(r.status, 200);
   assert.equal(r.data.staff.length, 0);
 });
+
+test('busca (3.5): presencial só quem tem consultório; teleconsulta quem atende online', async () => {
+  const S = await mkPro('Sonia Sem Consultorio', 'sonia.online@example.com', '11933336666', 'CRP 06/61060');
+  const ids = async (q) => (await client().get(`/api/professionals?${q}`)).data.items.map((p) => p.id);
+  const pres = await ids('modo=presencial&state=todos');
+  assert.ok(pres.includes(C.me.id || C.id), 'quem tem consultório aparece no presencial');
+  assert.ok(!pres.includes(S.id), 'sem consultório não aparece no presencial');
+  const online = await ids('modo=online&state=todos');
+  assert.ok(online.includes(S.id));
+});
