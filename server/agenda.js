@@ -359,9 +359,9 @@ function post(a, role, event, extra = '') {
 
 const PUSH = {
   pedido: 'Quer marcar uma consulta e fazer o pagamento',
-  proposta: '📅 Sua consulta está quase pronta: faça o pagamento',
-  agendada: '✅ Consulta agendada',
-  remarcada: '🔁 Consulta remarcada',
+  proposta: 'Sua consulta está quase pronta: faça o pagamento',
+  agendada: 'Consulta agendada',
+  remarcada: 'Consulta remarcada',
   tipo_trocado: 'O tipo da consulta foi trocado',
   cancelada: 'Consulta cancelada',
   reembolso_pedido: 'Pediu o reembolso da consulta',
@@ -373,8 +373,8 @@ const PUSH = {
   pro_cancelou: 'O profissional não poderá atender. Escolha: reembolso ou remarcar',
   ausente: 'O profissional não compareceu. Seu dinheiro será reembolsado',
   paciente_ausente: 'Você não entrou na chamada a tempo. A consulta foi encerrada, sem reembolso',
-  chamada: '🎥 Sua consulta vai começar: toque para entrar',
-  finalizada: '✅ Chamada finalizada',
+  chamada: 'Sua consulta vai começar: toque para entrar',
+  finalizada: 'Chamada finalizada',
   expirada: 'O tempo para pagar acabou',
   sem_resposta: 'O profissional não mandou a chave Pix a tempo',
 };
@@ -386,10 +386,10 @@ function pushText(body) {
   }
   if (event === 'agendada') {
     const a = getAppt(id);
-    if (a?.modality === 'presencial') return `📍 Consulta presencial agendada: ${fmtWhen(ms(a.start_at))}`;
-    if (a?.billing === 'convenio') return `✅ Consulta agendada pelo plano de saúde: ${fmtWhen(ms(a.start_at))}`;
-    if (a?.billing === 'local') return `✅ Consulta agendada: ${fmtWhen(ms(a.start_at))}`;
-    if (a?.billing === 'pacote') return `✅ Sessão do pacote agendada: ${fmtWhen(ms(a.start_at))}`;
+    if (a?.modality === 'presencial') return `Consulta presencial agendada: ${fmtWhen(ms(a.start_at))}`;
+    if (a?.billing === 'convenio') return `Consulta agendada pelo plano de saúde: ${fmtWhen(ms(a.start_at))}`;
+    if (a?.billing === 'local') return `Consulta agendada: ${fmtWhen(ms(a.start_at))}`;
+    if (a?.billing === 'pacote') return `Sessão do pacote agendada: ${fmtWhen(ms(a.start_at))}`;
   }
   return PUSH[event] || 'Consulta';
 }

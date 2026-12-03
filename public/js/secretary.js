@@ -21,9 +21,9 @@
         root.innerHTML = `<h2 style="margin:0">${ic('user', 22)} Secretária</h2>
           <p class="small muted" style="margin:0">Crie um acesso para a sua secretária responder as mensagens, cuidar da agenda e publicar por você. <b>O login e a senha são gerados pelo sistema.</b> Ela entra no mesmo lugar que você (Entrar → Sou profissional).</p>
           <ul class="small sec-rules">
-            <li>✅ Responde as conversas no seu lugar (você vê tudo o que ela manda, com o selo "Secretária"; o paciente não vê diferença).</li>
-            <li>✅ Vê e organiza as consultas e a agenda, publica no seu perfil e vê os seus pacientes.</li>
-            <li>🚫 Não entra nas chamadas de vídeo, não muda o seu perfil, a senha nem a conta, não mexe no pagamento automático nem na chave Pix e não vê o seu código único.</li>
+            <li>Responde as conversas no seu lugar (você vê tudo o que ela manda, com o selo "Secretária"; o paciente não vê diferença).</li>
+            <li>Vê e organiza as consultas e a agenda, publica no seu perfil e vê os seus pacientes.</li>
+            <li>Não entra nas chamadas de vídeo, não muda o seu perfil, a senha nem a conta, não mexe no pagamento automático nem na chave Pix e não vê o seu código único.</li>
           </ul>
           <button type="button" class="btn" data-sec-create>Criar secretária</button>`;
         return;
@@ -77,7 +77,7 @@
       $('[data-sp-picker]', form)?.closest('.field')?.classList.add('sec-locked', 'sec-locked-box');
       $$('input[name="presencial_price"]', form).forEach((r) => { r.disabled = true; });
       $('[data-pres-price]', form)?.classList.add('sec-locked');
-      form.insertAdjacentHTML('afterbegin', '<div class="notice small" style="margin-bottom:12px">🔒 Nome, WhatsApp, e-mail, especialidades, "Sobre você" e valores só o profissional muda. Você pode mudar as <b>redes sociais</b>, o <b>plano de saúde</b>, a <b>localização</b> e a <b>clínica</b>.</div>');
+      form.insertAdjacentHTML('afterbegin', '<div class="notice small" style="margin-bottom:12px">Nome, WhatsApp, e-mail, especialidades, "Sobre você" e valores só o profissional muda. Você pode mudar as <b>redes sociais</b>, o <b>plano de saúde</b>, a <b>localização</b> e a <b>clínica</b>.</div>');
     }
     $('[data-slug-form]')?.remove();
     $('[data-photo-input]')?.closest('label')?.remove();
@@ -112,7 +112,7 @@
     const deadline = (a) => new Date(Date.parse(a.start_at) + (G.rules?.PRO_GRACE_MIN || 3) * 60e3)
       .toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
     const left = (a) => Date.parse(a.start_at) - Date.now();
-    const status = (a) => (a.can.enter_call ? '<span class="badge ok">🎥 Chamada aberta</span>'
+    const status = (a) => (a.can.enter_call ? '<span class="badge ok">Chamada aberta</span>'
       : left(a) > 0 ? `<span class="badge">Faltam <b data-cd="${esc(a.start_at)}">${G.countdown(left(a))}</b></span>` : '<span class="badge warn">Acontecendo agora</span>');
     root.innerHTML = `<div class="card call-next">
         <div class="small muted" style="font-weight:800;letter-spacing:.04em">PRÓXIMA CHAMADA</div>
@@ -122,7 +122,7 @@
         ${first.can.enter_call
           ? `<button type="button" class="btn block call-enter" data-call-enter="${first.id}">${ic('video', 22)} Entrar na chamada</button>`
           : '<p class="small muted" style="margin:0">O botão <b>Entrar na chamada</b> aparece aqui 5 minutos antes do horário.</p>'}
-        <p class="small" style="margin:0">⏱️ Entre até as <b>${esc(deadline(first))}</b> (${G.rules?.PRO_GRACE_MIN || 3} minutos depois do horário). Depois disso a chamada fecha e o paciente é reembolsado.</p>
+        <p class="small" style="margin:0">Entre até as <b>${esc(deadline(first))}</b> (${G.rules?.PRO_GRACE_MIN || 3} minutos depois do horário). Depois disso a chamada fecha e o paciente é reembolsado.</p>
         <button type="button" class="btn ghost sm" data-call-chat="${first.id}">${ic('chat', 16)} Abrir a conversa</button>
       </div>
       ${rest.length ? `<h2 style="margin:20px 0 8px;font-size:1.05rem">Depois (${rest.length})</h2>

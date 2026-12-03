@@ -723,7 +723,7 @@ test('versão 1.2.1: consulta presencial (confirma a cidade, localização com m
   const loc = m.at(-1);
   assert.ok(ag && loc.kind === 'location' && loc.id > ag.id, 'agendada e, logo depois, a localização');
   assert.equal(JSON.parse(loc.body).address, 'Rua das Flores, 100 - Centro');
-  assert.equal(require('../server/agenda').pushText(`${a.id}|agendada|`).startsWith('📍 Consulta presencial agendada'), true);
+  assert.equal(require('../server/agenda').pushText(`${a.id}|agendada|`).startsWith('Consulta presencial agendada'), true);
   // Não abre chamada nem aplica a regra dos 3 minutos: vira "concluída" depois do fim
   const cur = G.getAppt(a.id);
   const back = clock;

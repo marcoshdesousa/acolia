@@ -4,6 +4,7 @@
   const esc = (s) => A().esc(s);
   const ic = (name, size = 18) => (A().ICONS[name] || '').replace('<svg', `<svg style="width:${size}px;height:${size}px"`);
   const ago = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }); };
+  const helpTxt = (n) => (n ? `${n} ${n === 1 ? 'pessoa achou útil' : 'pessoas acharam útil'}` : 'Ainda sem votos');
   let cfg = null;
   const config = async () => (cfg ||= await A().api('/api/config').catch(() => ({ portals: [], specialties_by_portal: {} })));
   const areaOpts = (sel = '') => (cfg?.portals || []).map((p) => `<option value="${p.key}" ${p.key === sel ? 'selected' : ''}>${esc(p.area)}</option>`).join('');
@@ -26,7 +27,7 @@
           ${p.rating && p.rating.count ? `<br>${A().ratingHtml(p.rating, { short: true })}` : ''}</span></a>
         <div class="qa-ans-text">${esc(a.body).replace(/\n/g, '<br>')}</div>
         <div class="row between" style="gap:8px;flex-wrap:wrap">
-          ${canVote ? `<button type="button" class="btn secondary sm qa-help ${a.voted ? 'on' : ''}" data-help="${a.id}">👍 Me ajudou <b>${a.helpful || ''}</b></button>` : `<span class="small muted">👍 ${a.helpful || 0}</span>`}
+          ${canVote ? `<button type="button" class="btn secondary sm qa-help ${a.voted ? 'on' : ''}" data-help="${a.id}">${ic('thumb', 16)} Me ajudou <b>${a.helpful || ''}</b></button>` : `<span class="small muted">${helpTxt(a.helpful)}</span>`}
           <a class="btn sm" href="${p.slug ? `/${esc(p.slug)}` : '#'}" data-pro-link="${p.id}">Ver perfil e agendar</a></div>
         <span class="small muted">Respondida em ${ago(a.created_at)}</span>
       </article>`;
@@ -236,7 +237,7 @@
     if (!d.total) return;
     const name = slot.dataset.name || 'o profissional';
     let shown = d.items.length;
-    const item = (a) => `<a class="qa-item card" href="/perguntas/${esc(a.question.slug)}" target="_blank" rel="noopener"><b class="qa-title">${esc(a.question.title)}</b><span class="small qa-snip">${esc(a.body.slice(0, 180))}${a.body.length > 180 ? '…' : ''}</span><span class="small muted">👍 ${a.helpful || 0} · ${ago(a.created_at)}</span></a>`;
+    const item = (a) => `<a class="qa-item card" href="/perguntas/${esc(a.question.slug)}" target="_blank" rel="noopener"><b class="qa-title">${esc(a.question.title)}</b><span class="small qa-snip">${esc(a.body.slice(0, 180))}${a.body.length > 180 ? '…' : ''}</span><span class="small muted">${a.helpful ? `${helpTxt(a.helpful)} · ` : ''}${ago(a.created_at)}</span></a>`;
     slot.innerHTML = `<div class="card flat stack"><h3 style="margin:0">${ic('chat', 18)} Respostas de ${esc(name.split(' ')[0])} (${d.total})</h3>
         <div class="qa-list" data-l>${d.items.map(item).join('')}</div>
         ${d.total > shown ? '<button type="button" class="btn secondary sm" data-more style="width:max-content">Ver mais respostas</button>' : ''}</div>`;

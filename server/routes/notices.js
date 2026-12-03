@@ -44,7 +44,7 @@ admin.post('/', (req, res) => {
   const push = require('../push');
   for (const [role, uid] of to) {
     rt.emit(`${role}:${uid}`, 'social:notification', { type: 'aviso' });
-    push.notify(role, uid, { title: '📣 Aviso da Acolia', body: text.length > 140 ? `${text.slice(0, 137)}…` : text, url: role === 'patient' ? '/app' : '/painel', tag: `aviso-${notice.id}` });
+    push.notify(role, uid, { title: 'Aviso da Acolia', body: text.length > 140 ? `${text.slice(0, 137)}…` : text, url: role === 'patient' ? '/app' : '/painel', tag: `aviso-${notice.id}` });
   }
   res.status(201).json(notice);
 });

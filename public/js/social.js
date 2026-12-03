@@ -388,7 +388,7 @@
       }
       const fol = e.target.closest('[data-follow-pro]');
       if (fol) return ctx.anon ? ctx.onNeedAccount?.() : followFromPost(fol);
-      if (e.target.closest('[data-follow-official]')) return toast('Todos seguem a Acolia Brasil 💚');
+      if (e.target.closest('[data-follow-official]')) return toast('Todos seguem a Acolia Brasil ');
       const cl = e.target.closest('[data-open-clinic]');
       if (cl) { e.preventDefault(); return openClinicProfile(cl.dataset.openClinic); }
       const pro = e.target.closest('[data-open-pro]');
@@ -657,7 +657,7 @@
   }
 
 
-  // Cruz do Início: publicar fotos, reel ou texto (story sai das publicações, pela estrela ⭐+)
+  // Cruz do Início: publicar fotos, reel ou texto (story sai das publicações, pela estrela +)
   function createMenu(onPost, onReel, onText) {
     modal({
       title: 'Criar',
@@ -794,7 +794,7 @@
       html: data.items.length ? `<ul class="notifs">${data.items.map((n) => (n.type === 'aviso' ? `
         <li class="${n.read ? '' : 'unread'} aviso" data-aviso="${n.id}">
           <span class="avatar sm notif-ic aviso-ic"><img src="/img/acolia-icone.png" alt=""></span>
-          <div class="grow"><div><b>📣 Aviso da Acolia</b></div><div class="aviso-txt">${esc(n.text)}</div><small class="muted">${esc(timeAgo(n.created_at))}</small></div>
+          <div class="grow"><div><b>Aviso da Acolia</b></div><div class="aviso-txt">${esc(n.text)}</div><small class="muted">${esc(timeAgo(n.created_at))}</small></div>
           ${n.notice?.image ? `<img src="${esc(n.notice.image)}" alt="" class="notif-thumb">` : ''}
         </li>` : `
         <li class="${n.read ? '' : 'unread'}" ${n.post ? `data-open-post="${n.post.id}"` : ''} ${n.url ? `data-open-url="${esc(n.url)}"` : ''}>
@@ -809,7 +809,7 @@
           const av = e.target.closest('[data-aviso]');
           if (av) {
             const n = data.items.find((x) => String(x.id) === av.dataset.aviso);
-            modal({ title: '📣 Aviso da Acolia', html: `${n.notice?.image ? `<img src="${esc(n.notice.image)}" alt="" style="width:100%;border-radius:12px;margin-bottom:10px">` : ''}<p style="white-space:pre-wrap;margin:0">${esc(n.text)}</p><p class="small muted">${esc(timeAgo(n.created_at))}</p>`, actions: [{ label: 'Ok' }] });
+            modal({ title: 'Aviso da Acolia', html: `${n.notice?.image ? `<img src="${esc(n.notice.image)}" alt="" style="width:100%;border-radius:12px;margin-bottom:10px">` : ''}<p style="white-space:pre-wrap;margin:0">${esc(n.text)}</p><p class="small muted">${esc(timeAgo(n.created_at))}</p>`, actions: [{ label: 'Ok' }] });
             return;
           }
           const go = e.target.closest('[data-open-url]');
@@ -1186,7 +1186,7 @@
 
   // ---------- Reels: vídeos em tela cheia, um por vez (arrasta para cima) ----------
   // Ordem aleatória, de todos os profissionais. Curtir, comentar, compartilhar, Seguir e
-  // Mensagem (paciente). O dono do vídeo tem ⭐+ (colocar no story) e ⋮ (apagar).
+  // Mensagem (paciente). O dono do vídeo tem + (colocar no story) e ⋮ (apagar).
   function reelSlide(p) {
     return `<section class="rv-slide" data-slide="${p.id}" data-post="${p.id}">
       <div class="rv-media" data-dbl-like="${p.id}" data-rv-tap>
@@ -1525,7 +1525,7 @@
       if (open) return openPost(Number(open.dataset.postOpen));
       if (e.target.closest('[data-follow]')) {
         if (p.locked || !p.viewer_role) return onNeedAccount?.();
-        toast('Todos seguem a Acolia Brasil 💚');
+        toast('Todos seguem a Acolia Brasil ');
       }
     });
     let offset = 0;

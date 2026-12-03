@@ -156,7 +156,7 @@
     if (!box) return;
     let st;
     try { st = await api('/api/admin/test-agenda'); } catch (e) { box.innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
-    const ok = (v) => (v ? '✅' : '❌');
+    const ok = (v) => (v ? 'Sim' : 'Não');
     const p = st.pro;
     // Contas de teste apagadas: só o aviso e o botão para recriar, se um dia quiser testar de novo
     if (!p.exists && !st.patient.active) {
@@ -669,10 +669,10 @@
   function offTile(p) {
     if (p.kind === 'text') {
       return `<button type="button" class="gallery-item text-tile font-${esc(p.font || 'padrao')}" data-off-post="${p.id}" aria-label="Abrir texto"><span>${esc(p.caption.slice(0, 160))}</span>
-      <span class="off-stats">♥ ${p.likes} · 💬 ${p.comments}</span></button>`;
+      <span class="off-stats">${p.likes} curtidas · ${p.comments} comentários</span></button>`;
     }
     return `<button type="button" class="gallery-item ${p.kind === 'reel' ? 'is-reel' : ''}" data-off-post="${p.id}" aria-label="Abrir publicação"><img src="${esc(p.image)}" alt="" loading="lazy">${p.kind === 'reel' ? `<span class="multi-ic" aria-hidden="true">${ICONS.play}</span>` : ''}
-      <span class="off-stats">♥ ${p.likes} · 💬 ${p.comments}</span></button>`;
+      <span class="off-stats">${p.likes} curtidas · ${p.comments} comentários</span></button>`;
   }
   async function loadOfficial(reset = true) {
     if (reset) { offPosts = []; offOffset = 0; offGrid.innerHTML = ''; }

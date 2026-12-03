@@ -72,7 +72,7 @@ function insert(t, sender, kind, body, extra = {}) {
   rt.emit(`${t.user_role}:${t.user_id}`, 'support:new', forUser(t.user_role)(m));
   rt.emit('admin', 'support:new', { thread_id: t.id, message: forAdmin(t)(m) });
   if (sender === 'admin') {
-    const text = kind === 'image' ? '📷 Enviou uma foto' : kind === 'audio' ? '🎤 Enviou um áudio' : body;
+    const text = kind === 'image' ? 'Enviou uma foto' : kind === 'audio' ? 'Enviou um áudio' : body;
     require('../push').notify(t.user_role, t.user_id, {
       title: NAME, body: text.length > 140 ? `${text.slice(0, 137)}…` : text,
       url: t.user_role === 'patient' ? '/app#chat/suporte' : '/painel#conversas/suporte', tag: 'suporte',

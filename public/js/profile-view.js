@@ -198,7 +198,7 @@
           ${canBook ? `<button type="button" class="btn block" data-book="${p.id}">${ic('calendar', 18)} Agendar consulta</button>
           <span class="small muted">${bookHint}</span>` : viaChat ? '<span class="small muted">Para marcar, mande uma mensagem e combine o horário com o profissional.</span>' : ''}</div>`
       : p.test_only && p.next_hint
-        ? `<div class="small muted">🧪 Conta de teste: a agenda deste profissional só abre para o <b>Paciente Teste</b>. Entre com o Paciente Teste para marcar e pagar (pagamento simulado).</div>`
+        ? `<div class="small muted">Conta de teste: a agenda deste profissional só abre para o <b>Paciente Teste</b>. Entre com o Paciente Teste para marcar e pagar (pagamento simulado).</div>`
       : `<div class="agenda-box">${Acolia.pauseNote('closed')}${canBook ? '<span class="small muted">Mande uma mensagem para combinar.</span>' : ''}</div>`;
     let values;
     if (p.locked) {

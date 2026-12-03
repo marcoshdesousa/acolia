@@ -218,7 +218,7 @@ function sendMessage(c, role, from, kind, body) {
   // Notificação no aparelho de quem recebe
   const to = role === 'patient' ? ['professional', c.professional_id, `/painel#conversas/${c.id}`] : ['patient', c.patient_id, `/app#chat/${c.id}`];
   const text = kind === 'booking' ? require('../agenda').pushText(body) : kind === 'pix' ? 'Enviou a chave Pix para pagamento' : kind === 'call' ? 'Enviou um código de atendimento'
-    : kind === 'audio' ? '🎤 Enviou um áudio' : kind === 'image' ? '📷 Enviou uma foto' : kind === 'location' ? '📍 Enviou a localização do consultório' : kind === 'doc' ? `📄 Enviou um documento: ${String(body).split('|')[1] || ''}` : kind === 'post' ? '📌 Enviou uma das suas publicações' : kind === 'plan' ? `📋 Enviou: ${String(body).split('|')[1] || 'plano'}` : body;
+    : kind === 'audio' ? 'Enviou um áudio' : kind === 'image' ? 'Enviou uma foto' : kind === 'location' ? 'Enviou a localização do consultório' : kind === 'doc' ? `Enviou um documento: ${String(body).split('|')[1] || ''}` : kind === 'post' ? 'Enviou uma das suas publicações' : kind === 'plan' ? `Enviou: ${String(body).split('|')[1] || 'plano'}` : body;
   require('../push').notify(to[0], to[1], {
     title: from, body: text.length > 140 ? `${text.slice(0, 137)}…` : text, url: to[2], tag: `conversa-${c.id}`,
   });

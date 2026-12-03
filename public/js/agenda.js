@@ -644,7 +644,7 @@
         <p class="small muted" style="margin:0">Abra o app do seu banco, escolha <b>Pix → Pix copia e cola</b> (ou leia o QR Code) e pague. Depois volte aqui: a confirmação é automática.</p>
         <div class="pix-timer" data-timer></div>
         <div class="pix-wait" data-wait><span class="spinner sm"></span> Aguardando o pagamento…</div>
-        ${a.simulated ? '<button type="button" class="btn secondary block" data-simulate>🧪 Simular pagamento (conta de teste)</button>' : ''}
+        ${a.simulated ? '<button type="button" class="btn secondary block" data-simulate>Simular pagamento (conta de teste)</button>' : ''}
         <button type="button" class="link-btn small" data-giveup>Desistir desta consulta</button>
       </div>`;
     $('[data-copy-pix]', page.body).addEventListener('click', () => { copyText(a.pix_payload); toast('Código Pix copiado ✓', '', { top: true }); });
@@ -912,40 +912,40 @@
 
   // ---------- Cartão da consulta no chat ----------
   const EVENT = {
-    pedido: ['📅 Pedido de consulta: aguardando a chave Pix', (a, r) => (r === 'professional' ? 'O paciente quer marcar esta consulta e fazer o pagamento. Mande a sua chave Pix em até 2 horas (ou até 10 minutos antes do horário); se não mandar, o pedido é cancelado.' : 'Sua consulta ainda não está confirmada: o profissional vai enviar a chave Pix aqui para você fazer o pagamento. A consulta é confirmada depois do pagamento. Se a chave não chegar em até 2 horas, o pedido é cancelado.')],
-    proposta: ['📅 Consulta quase pronta: falta o pagamento', (a, r) => (r === 'patient'
+    pedido: ['Pedido de consulta: aguardando a chave Pix', (a, r) => (r === 'professional' ? 'O paciente quer marcar esta consulta e fazer o pagamento. Mande a sua chave Pix em até 2 horas (ou até 10 minutos antes do horário); se não mandar, o pedido é cancelado.' : 'Sua consulta ainda não está confirmada: o profissional vai enviar a chave Pix aqui para você fazer o pagamento. A consulta é confirmada depois do pagamento. Se a chave não chegar em até 2 horas, o pedido é cancelado.')],
+    proposta: ['Consulta quase pronta: falta o pagamento', (a, r) => (r === 'patient'
       ? (a.mode === 'auto' ? `Sua consulta de ${a.when} está quase pronta! Toque em "Pagar agora" e pague o Pix em até 10 minutos para confirmar.`
         : `Sua consulta de ${a.when} está quase pronta! Toque em "Copiar Pix", pague ${money(a.price_cents)} no app do seu banco em até 10 minutos e o profissional confirma aqui.`)
       : (a.mode === 'auto' ? 'Enviada ao paciente. Ele tem 10 minutos para pagar o Pix; a confirmação é automática.' : 'Enviada ao paciente com a sua chave Pix e o valor. Ele tem 10 minutos para pagar; confirme em cima do campo de mensagem quando o Pix cair.'))],
-    agendada: ['✅ Consulta agendada', () => 'Pagamento aprovado. O link da chamada aparece aqui 5 minutos antes.'],
-    remarcada: ['🔁 Consulta remarcada', (a, r, m) => {
+    agendada: ['Consulta agendada', () => 'Pagamento aprovado. O link da chamada aparece aqui 5 minutos antes.'],
+    remarcada: ['Consulta remarcada', (a, r, m) => {
       const [was, prevMod] = String(m.extra || '').split(';');
       return `${was ? `Novo horário (antes era ${fmtIso(was)}).` : 'Novo horário.'}${prevMod ? ` Agora a consulta é ${prevMod === 'online' ? 'presencial' : 'online'}.` : ''}`;
     }],
-    tipo_trocado: ['🔁 Tipo da consulta trocado', (a, r, m) => {
+    tipo_trocado: ['Tipo da consulta trocado', (a, r, m) => {
       const to = m.extra === 'online' ? 'presencial' : 'online';
       return `${r === 'patient' ? 'Você trocou' : 'O paciente trocou'} a consulta para ${to}, no mesmo dia e horário. ${to === 'presencial' ? (r === 'patient' ? 'O endereço e o mapa estão logo abaixo e em "Ver".' : 'Ele recebeu o endereço e o mapa do consultório.') : 'O link da chamada aparece aqui 5 minutos antes.'}`;
     }],
     cancelada: ['Consulta cancelada', (a, r, m) => (m?.extra === 'pro_antes_pagar' ? (r === 'patient' ? 'O profissional cancelou este agendamento antes do pagamento. Nada foi cobrado.' : 'Agendamento cancelado antes do pagamento. O horário foi liberado.') : 'O horário foi liberado.')],
-    reembolso_pedido: ['↩️ Pedido de reembolso', (a, r, m) => `${a.cancel_reason_label ? `Motivo: ${a.cancel_reason_label}${a.cancel_detail && a.cancel_reason === 'outros' ? ` — “${a.cancel_detail}”` : ''}. ` : ''}${a.mode === 'auto' && m.extra !== 'erro_auto' ? 'O reembolso automático foi pedido ao Pix.' : (r === 'professional' ? 'Devolva o valor pelo Pix, toque em "Fiz o reembolso" e mande a foto do comprovante aqui na conversa.' : 'O profissional vai devolver o valor pelo Pix e mandar o comprovante aqui na conversa.')}`],
-    reembolso_feito: ['✅ Reembolso feito', (a, r) => (r === 'patient' ? 'O profissional informou que devolveu o valor pelo Pix. O comprovante vem aqui na conversa, em foto. Se o dinheiro não chegou, fale com o Suporte Acolia.' : 'Agora mande a foto do comprovante do Pix aqui na conversa (botão de funções → Enviar foto). Sem o comprovante, o paciente pode denunciar ao Suporte Acolia.')],
-    reembolso_nao: ['↩️ Reembolso ainda não chegou', (a, r) => (r === 'professional' ? 'O paciente disse que ainda não recebeu. Confira e toque em "Fiz o reembolso" de novo.' : 'Avisamos o profissional.')],
-    reembolsada: ['✅ Reembolso concluído', () => 'O valor da consulta foi devolvido.'],
-    recusado: ['⚠️ Pagamento não aprovado', (a, r) => (r === 'patient' ? 'Quer realmente fazer esta consulta? Se sim, o profissional manda a chave Pix de novo.' : 'O paciente vai responder se quer tentar de novo.')],
-    tentar: ['🔁 Nova tentativa de pagamento', (a, r, m) => (m?.extra === 'direto'
+    reembolso_pedido: ['Pedido de reembolso', (a, r, m) => `${a.cancel_reason_label ? `Motivo: ${a.cancel_reason_label}${a.cancel_detail && a.cancel_reason === 'outros' ? ` — “${a.cancel_detail}”` : ''}. ` : ''}${a.mode === 'auto' && m.extra !== 'erro_auto' ? 'O reembolso automático foi pedido ao Pix.' : (r === 'professional' ? 'Devolva o valor pelo Pix, toque em "Fiz o reembolso" e mande a foto do comprovante aqui na conversa.' : 'O profissional vai devolver o valor pelo Pix e mandar o comprovante aqui na conversa.')}`],
+    reembolso_feito: ['Reembolso feito', (a, r) => (r === 'patient' ? 'O profissional informou que devolveu o valor pelo Pix. O comprovante vem aqui na conversa, em foto. Se o dinheiro não chegou, fale com o Suporte Acolia.' : 'Agora mande a foto do comprovante do Pix aqui na conversa (botão de funções → Enviar foto). Sem o comprovante, o paciente pode denunciar ao Suporte Acolia.')],
+    reembolso_nao: ['Reembolso ainda não chegou', (a, r) => (r === 'professional' ? 'O paciente disse que ainda não recebeu. Confira e toque em "Fiz o reembolso" de novo.' : 'Avisamos o profissional.')],
+    reembolsada: ['Reembolso concluído', () => 'O valor da consulta foi devolvido.'],
+    recusado: ['Pagamento não aprovado', (a, r) => (r === 'patient' ? 'Quer realmente fazer esta consulta? Se sim, o profissional manda a chave Pix de novo.' : 'O paciente vai responder se quer tentar de novo.')],
+    tentar: ['Nova tentativa de pagamento', (a, r, m) => (m?.extra === 'direto'
       ? (r === 'professional' ? 'O paciente vai pagar de novo. Confirme em cima do campo de mensagem quando o Pix cair.' : `Toque em "Copiar Pix" e pague ${money(a.price_cents)} em até 10 minutos.`)
       : (r === 'professional' ? 'Mande a chave Pix de novo em até 2 horas (ou até 10 minutos antes do horário).' : 'O profissional vai mandar a chave Pix de novo.'))],
-    pro_cancelou: ['⚠️ O profissional não poderá atender', (a, r) => `${a.cancel_detail ? `“${a.cancel_detail}” · ` : ''}${r === 'patient' ? 'Escolha entre o reembolso e remarcar para outro horário.' : 'O paciente vai escolher entre o reembolso e remarcar.'}`],
-    finalizada: ['✅ Chamada finalizada', () => 'A consulta terminou.'],
-    concluida: ['✅ Consulta concluída', () => 'A consulta presencial terminou.'],
-    paciente_ausente: ['⚠️ O paciente não entrou na chamada', (a, r) => (r === 'patient'
+    pro_cancelou: ['O profissional não poderá atender', (a, r) => `${a.cancel_detail ? `“${a.cancel_detail}” · ` : ''}${r === 'patient' ? 'Escolha entre o reembolso e remarcar para outro horário.' : 'O paciente vai escolher entre o reembolso e remarcar.'}`],
+    finalizada: ['Chamada finalizada', () => 'A consulta terminou.'],
+    concluida: ['Consulta concluída', () => 'A consulta presencial terminou.'],
+    paciente_ausente: ['O paciente não entrou na chamada', (a, r) => (r === 'patient'
       ? 'Você não entrou até 3 minutos depois do horário. A chamada foi encerrada e o valor não é devolvido.'
       : 'O paciente não entrou até 3 minutos depois do horário. A chamada foi encerrada e o valor não é devolvido.')],
-    ausente: ['⚠️ O profissional não compareceu', (a) => `A chamada foi fechada. ${a.mode === 'auto' ? 'O dinheiro será reembolsado automaticamente (100%).' : 'O dinheiro será reembolsado (100%) pelo profissional.'}`],
-    chamada: ['🎥 Sua consulta vai começar', (a, r) => (a.can?.enter_call ? `Toque em "Entrar na chamada" e entre até 3 minutos depois do horário: ${r === 'patient' ? 'depois disso a chamada é encerrada e o valor não é devolvido' : 'depois disso a chamada fecha e o paciente é reembolsado'}. Não saia da tela durante a consulta.`
+    ausente: ['O profissional não compareceu', (a) => `A chamada foi fechada. ${a.mode === 'auto' ? 'O dinheiro será reembolsado automaticamente (100%).' : 'O dinheiro será reembolsado (100%) pelo profissional.'}`],
+    chamada: ['Sua consulta vai começar', (a, r) => (a.can?.enter_call ? `Toque em "Entrar na chamada" e entre até 3 minutos depois do horário: ${r === 'patient' ? 'depois disso a chamada é encerrada e o valor não é devolvido' : 'depois disso a chamada fecha e o paciente é reembolsado'}. Não saia da tela durante a consulta.`
       : a.secretary ? 'A chamada desta consulta foi aberta. Só o profissional entra nela.' : 'A chamada desta consulta foi encerrada.')],
-    expirada: ['⏱️ Tempo para pagar acabou', () => 'O horário foi liberado.'],
-    sem_resposta: ['⏱️ A chave Pix não chegou a tempo', (a, r) => (r === 'patient' ? 'O profissional não mandou a chave Pix a tempo, então o pedido foi cancelado e o horário foi liberado. Escolha outro horário ou outro profissional.' : 'Você não mandou a chave Pix a tempo (até 2 horas depois do pedido), então o pedido foi cancelado e o horário foi liberado.')],
+    expirada: ['Tempo para pagar acabou', () => 'O horário foi liberado.'],
+    sem_resposta: ['A chave Pix não chegou a tempo', (a, r) => (r === 'patient' ? 'O profissional não mandou a chave Pix a tempo, então o pedido foi cancelado e o horário foi liberado. Escolha outro horário ou outro profissional.' : 'Você não mandou a chave Pix a tempo (até 2 horas depois do pedido), então o pedido foi cancelado e o horário foi liberado.')],
   };
   function fmtIso(s) {
     const d = new Date(Date.parse(s) - 3 * 3600e3);
@@ -967,11 +967,11 @@
   // latest = este é o cartão mais recente desta consulta (só ele mostra os botões)
   function chatCardHtml(m, role, latest) {
     const a = m.booking;
-    if (!a) return '<div class="msg-card"><strong>📅 Consulta</strong><span class="small muted">Esta consulta não está mais disponível.</span></div>';
-    let [title, text] = EVENT[m.event] || ['📅 Consulta', () => ''];
+    if (!a) return '<div class="msg-card"><strong>Consulta</strong><span class="small muted">Esta consulta não está mais disponível.</span></div>';
+    let [title, text] = EVENT[m.event] || ['Consulta', () => ''];
     // Versão 1.2.1: presencial e convênio
     if (m.event === 'agendada' && a.modality === 'presencial') {
-      title = '✅ Consulta presencial agendada';
+      title = 'Consulta presencial agendada';
       text = (x, r) => `${x.billing === 'convenio' ? `Pelo plano de saúde${x.plan_name ? ` (${esc(x.plan_name)})` : ''}. ` : x.billing === 'local' ? (r === 'patient' ? `Pagamento no consultório${x.price_cents != null ? ` (${money(x.price_cents)})` : ''}, direto ao profissional. ` : `O paciente paga no consultório${x.price_cents != null ? ` (${money(x.price_cents)})` : ''}. `) : x.billing === 'pacote' ? 'Sessão do pacote mensal (já paga). ' : 'Pagamento aprovado. '}${r === 'patient' ? 'Vá ao consultório no dia e horário marcados: o endereço e o mapa estão logo abaixo e em "Ver".' : 'O paciente recebeu o endereço e o mapa do consultório.'}`;
     } else if (m.event === 'agendada' && a.billing === 'convenio') {
       text = () => `Pelo plano de saúde${a.plan_name ? ` (${esc(a.plan_name)})` : ''}: nada é cobrado aqui. O link da chamada aparece aqui 5 minutos antes.`;
@@ -984,7 +984,7 @@
     } else if (m.event === 'cancelada' && m.extra === 'pacote') {
       text = () => 'Sessão do pacote cancelada. Ela volta para o pacote e o horário foi liberado.';
     } else if (m.event === 'proposta' && a.modality === 'presencial') {
-      title = '📅 Consulta presencial quase pronta: falta o pagamento';
+      title = 'Consulta presencial quase pronta: falta o pagamento';
     }
     // Cartões antigos da mesma consulta: só o registro (título e horário); a situação atual e os
     // botões ficam no cartão mais recente

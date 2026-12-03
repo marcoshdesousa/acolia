@@ -85,14 +85,14 @@
       const prefix = m.sender_role === role ? 'Você: ' : '';
       if (m.kind === 'pix') return `${prefix}Chave Pix enviada`;
       if (m.kind === 'call') return `${prefix}Código de atendimento`;
-      if (m.kind === 'audio') return `${prefix}🎤 Áudio (${fmtSecs(audioParts(m.body).secs)})`;
-      if (m.kind === 'image') return `${prefix}📷 Foto`;
+      if (m.kind === 'audio') return `${prefix}Áudio (${fmtSecs(audioParts(m.body).secs)})`;
+      if (m.kind === 'image') return `${prefix}Foto`;
       if (m.kind === 'location') return `${prefix}Localização do consultório`;
-      if (m.kind === 'deleted') return `${prefix}🚫 Mensagem apagada`;
-      if (m.kind === 'doc') return `${prefix}📄 ${String(m.body).split('|')[1] || 'Documento'}`;
+      if (m.kind === 'deleted') return `${prefix}Mensagem apagada`;
+      if (m.kind === 'doc') return `${prefix}${String(m.body).split('|')[1] || 'Documento'}`;
       if (m.kind === 'post') return `${prefix}Publicação compartilhada`;
-      if (m.kind === 'plan') return `${prefix}📋 ${String(m.body).split('|')[1] || 'Plano'}`;
-      if (m.kind === 'booking') return prefix + (window.AcoliaAgenda ? AcoliaAgenda.previewText(m) : '📅 Consulta');
+      if (m.kind === 'plan') return `${prefix}${String(m.body).split('|')[1] || 'Plano'}`;
+      if (m.kind === 'booking') return prefix + (window.AcoliaAgenda ? AcoliaAgenda.previewText(m) : 'Consulta');
       if (m.kind === 'notice') return 'Novo paciente pelo seu link';
       return prefix + m.body;
     }
@@ -485,7 +485,7 @@
     function fmtSecs(t) { return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; }
 
     // Gravar (estilo WhatsApp): microfone → gravando com as barrinhas da voz ao vivo →
-    // ■ para e ouve antes de enviar → ➤ envia (ou 🗑 descarta)
+    // ■ para e ouve antes de enviar → envia (ou descarta)
     const MAX_REC_SECS = 300; // 5 minutos
     const rec = { recorder: null, result: null, previewUrl: null };
 
@@ -725,7 +725,7 @@
         inner = postCardHtml(m.post, mine);
       } else if (m.kind === 'booking') {
         // Cartão da consulta: só o mais recente de cada consulta mostra os botões
-        inner = window.AcoliaAgenda ? AcoliaAgenda.chatCardHtml(m, role, m.booking && latestBooking[m.booking.id] === m.id) : '📅 Consulta';
+        inner = window.AcoliaAgenda ? AcoliaAgenda.chatCardHtml(m, role, m.booking && latestBooking[m.booking.id] === m.id) : 'Consulta';
       } else if (m.kind === 'deleted') {
         inner = `<span class="msg-deleted">${ICONS.ban} Mensagem apagada</span>`;
       } else {
@@ -789,7 +789,7 @@
       const ask = role === 'professional' ? state.messages.filter((m) => m.kind === 'booking' && m.booking?.can?.approve && latestBooking[m.booking.id] === m.id).map((m) => m.booking).pop() : null;
       if (!ask) { el.innerHTML = ''; el.className = ''; return; }
       el.className = 'pay-ask';
-      el.innerHTML = `<span class="grow">💰 O paciente fez o pagamento de <b>${money(ask.price_cents)}</b>? <span class="small muted">(${esc(ask.when)})</span> <span class="pa-time" data-pa-time></span>
+      el.innerHTML = `<span class="grow">O paciente fez o pagamento de <b>${money(ask.price_cents)}</b>? <span class="small muted">(${esc(ask.when)})</span> <span class="pa-time" data-pa-time></span>
           <span class="small muted pa-hint">Confira no seu banco e no comprovante que ele mandar em foto.</span></span>
         <button type="button" class="btn sm" data-ag-act="approve" data-ag-id="${ask.id}">Sim</button>
         <button type="button" class="btn sm secondary" data-ag-act="reject" data-ag-id="${ask.id}">Não</button>`;

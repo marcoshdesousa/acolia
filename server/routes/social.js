@@ -640,11 +640,11 @@ router.get('/stories', (req, res) => {
   res.json({ groups, can_post: me.role === 'professional' || me.role === 'clinic' });
 });
 
-// Stories saem só das publicações do próprio profissional (⭐+ na publicação): foto, reel ou texto.
+// Stories saem só das publicações do próprio profissional (+ na publicação): foto, reel ou texto.
 // Não existe mais story enviado direto da galeria.
 router.post('/stories', (req, res) => {
   if (!isPro(req)) throw new U.HttpError(403, 'Só profissionais postam stories.');
-  throw new U.HttpError(403, 'Os stories saem das suas publicações: toque na estrela ⭐+ numa publicação sua.');
+  throw new U.HttpError(403, 'Os stories saem das suas publicações: toque na estrela com + numa publicação sua.');
 });
 
 router.delete('/stories/:id', (req, res) => {

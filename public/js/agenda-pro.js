@@ -117,7 +117,7 @@
     if (s.has_clinic && s.presencial_on) lines.push(`<li>${ic('home', 15)} <b>Presencial:</b> os pacientes marcam pelo app e pagam ${bk.local && bk.pay_app_presencial ? 'no consultório ou pelo app' : bk.local ? 'no consultório (ou direto com você)' : 'pelo app'}${bk.insurance ? ', ou pelo plano de saúde' : ''}.</li>`);
     const realMissing = (s.missing || []).filter((m) => !(m === 'pix' && bk.any) && !(m === 'valor' && bk.presencial && !s.online));
     const status = bk.any || s.ready
-      ? `<div class="notice ok small">✅ Pacientes já podem marcar. ${s.next ? `Próximo horário livre: <b>${esc(s.next.label)} às ${esc(s.next.first)}</b>.` : 'Não há horário livre no período aberto para marcar.'}
+      ? `<div class="notice ok small">Pacientes já podem marcar. ${s.next ? `Próximo horário livre: <b>${esc(s.next.label)} às ${esc(s.next.first)}</b>.` : 'Não há horário livre no período aberto para marcar.'}
           <ul class="ag-ways">${lines.join('')}</ul></div>`
       : `<div class="notice warn small"><b>Os pacientes ainda não conseguem marcar pelo app.</b> ${realMissing.length ? `Falta:<ul style="margin:6px 0 0;padding-left:18px">${realMissing.map((m) => `<li>${MISSING[m]}</li>`).join('')}</ul>` : ''}
           ${lines.length ? `<ul class="ag-ways">${lines.join('')}</ul>` : ''}</div>`;
@@ -357,8 +357,8 @@
     if (els.secretary) {
       const on = p.connected && p.enabled && p.key_ok;
       box.innerHTML = `<h2 style="margin:0">${ic('pix', 22)} Pagamento pelo Pix</h2>
-        <div class="notice ${on ? 'ok' : ''} small">${on ? '✅ Pagamento automático ligado: as consultas pagas são confirmadas sozinhas.' : 'Pagamento manual: a chave Pix do profissional vai pela conversa e a consulta é confirmada quando o dinheiro cair.'}</div>
-        <p class="small muted" style="margin:0">🔒 Só o profissional muda a forma de pagamento e a chave Pix.</p>`;
+        <div class="notice ${on ? 'ok' : ''} small">${on ? 'Pagamento automático ligado: as consultas pagas são confirmadas sozinhas.' : 'Pagamento manual: a chave Pix do profissional vai pela conversa e a consulta é confirmada quando o dinheiro cair.'}</div>
+        <p class="small muted" style="margin:0">Só o profissional muda a forma de pagamento e a chave Pix.</p>`;
       return;
     }
     if (!p.connected) {
@@ -374,7 +374,7 @@
     }
     const name = p.provider_label || 'Asaas';
     box.innerHTML = `<h2 style="margin:0">${ic('pix', 22)} Pagamento automático pelo Pix (${esc(name)})</h2>
-      <div class="notice ${p.key_ok ? 'ok' : 'warn'} small">${p.key_ok ? `✅ ${esc(name)} conectado` : '⚠️ A chave guardada não abre mais: conecte de novo'}${p.account_name && p.env !== 'simulado' ? `: <b>${esc(p.account_name)}</b>` : ''} · ${p.env === 'simulado' ? '<b>Asaas simulado</b> (conta de teste, sem dinheiro)' : p.env === 'teste' ? '<b>conta de teste</b> (dinheiro de mentira)' : 'conta real'}</div>
+      <div class="notice ${p.key_ok ? 'ok' : 'warn'} small">${p.key_ok ? `${esc(name)} conectado` : 'A chave guardada não abre mais: conecte de novo'}${p.account_name && p.env !== 'simulado' ? `: <b>${esc(p.account_name)}</b>` : ''} · ${p.env === 'simulado' ? '<b>Asaas simulado</b> (conta de teste, sem dinheiro)' : p.env === 'teste' ? '<b>conta de teste</b> (dinheiro de mentira)' : 'conta real'}</div>
       <label class="check"><input type="checkbox" data-enabled ${p.enabled ? 'checked' : ''}> Usar o pagamento automático nas novas consultas</label>
       ${p.enabled ? '<p class="small" style="margin:0">As consultas pagas pelo Pix são <b>confirmadas sozinhas</b>, e os reembolsos no prazo também saem sozinhos.</p>' : ''}
       <p class="small muted" style="margin:0">Desligado, as novas consultas vão pelo Pix manual (a sua chave Pix na conversa).</p>
@@ -488,7 +488,7 @@
             const [t, body] = steps[i];
             wz.innerHTML = `<div class="wz-step">Tela ${i + 1} de ${steps.length + 1}</div><h3 style="margin:4px 0 10px">${t}</h3>${body}
               ${asked ? `<div class="wz-ask"><b>Você tirou print desta tela?</b><button type="button" class="btn" data-yes>Sim</button></div>`
-                : `<p class="notice info small" style="margin-top:12px">📸 <b>Tire um print desta tela</b> para rever as informações depois.</p><button type="button" class="btn block" data-next>Avançar</button>`}`;
+                : `<p class="notice info small" style="margin-top:12px"><b>Tire um print desta tela</b> para rever as informações depois.</p><button type="button" class="btn block" data-next>Avançar</button>`}`;
             $('[data-next]', wz)?.addEventListener('click', () => { asked = true; paint(); });
             $('[data-yes]', wz)?.addEventListener('click', () => { asked = false; i++; paint(); });
             return;

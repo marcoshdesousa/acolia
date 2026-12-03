@@ -344,11 +344,11 @@ function qaPage(origin, key) {
     const p = a.professional;
     return `<article class="seo-ans card" id="resposta-${a.id}">
         <a class="seo-ans-pro" href="/${escHtml(p.slug)}">${p.photo ? `<img src="${escHtml(p.photo)}" alt="${escHtml(p.name)}" width="52" height="52">` : `<span class="seo-photo ini" style="width:52px;height:52px;font-size:1rem">${escHtml(p.name[0])}</span>`}
-          <span><b>${escHtml(p.name)}</b>${p.verified ? ' <span class="seo-ok" title="Verificado pela Acolia">✔</span>' : ''}<br><span class="small muted">${escHtml(singular(p.profession))}${p.registry ? ` · ${escHtml(p.registry)}` : ''}${p.city ? ` · ${escHtml(p.city)} - ${escHtml(p.state)}` : ''}</span>
+          <span><b>${escHtml(p.name)}</b>${p.verified ? ' <span class="seo-ok" title="Verificado pela Acolia"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;vertical-align:-2px"><path fill="currentColor" d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3-2.6-1.9 1-3.1-1-3.1 2.6-1.9 1-3 3.2.1z"/><path d="M8 12.2l2.7 2.7L16.2 9.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ''}<br><span class="small muted">${escHtml(singular(p.profession))}${p.registry ? ` · ${escHtml(p.registry)}` : ''}${p.city ? ` · ${escHtml(p.city)} - ${escHtml(p.state)}` : ''}</span>
           ${p.rating && p.rating.count ? `<br><span class="small"><span style="color:#e0a526">★</span> ${p.rating.avg.toFixed(1).replace('.', ',')} (${p.rating.count})</span>` : ''}</span></a>
         <div class="seo-ans-text">${escHtml(a.body).replace(/\n/g, '<br>')}</div>
         <div class="row between" style="gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn secondary sm seo-helpful" data-helpful="${a.id}">👍 Me ajudou <b>${a.helpful || ''}</b></button>
+          <button type="button" class="btn secondary sm seo-helpful" data-helpful="${a.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3z"/><path d="M7 10l4-7a2 2 0 0 1 3 1.7V9h5.2a2 2 0 0 1 2 2.3l-1.3 8A2 2 0 0 1 17.9 21H7"/></svg> Me ajudou <b>${a.helpful || ''}</b></button>
           <a class="btn sm" href="/${escHtml(p.slug)}">Ver perfil e agendar</a></div>
         <div class="small muted">Respondida em ${dateBr(a.created_at)}</div>
       </article>`;

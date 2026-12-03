@@ -67,7 +67,7 @@
 
   // ---------- Suporte ----------
   const who = (u) => (u.role === 'patient' ? 'Paciente' : `Profissional${u.profession ? ` · ${u.profession}` : ''}`);
-  const preview = (m) => (!m ? '' : m.kind === 'image' ? '📷 Foto' : m.kind === 'audio' ? '🎤 Áudio' : m.kind === 'deleted' ? 'Mensagem apagada' : m.body);
+  const preview = (m) => (!m ? '' : m.kind === 'image' ? 'Foto' : m.kind === 'audio' ? 'Áudio' : m.kind === 'deleted' ? 'Mensagem apagada' : m.body);
   async function loadThreads() {
     const pane = panes.suporte;
     if (!pane.dataset.ready) {
@@ -111,7 +111,7 @@
     if (m.kind === 'image') inner = `<button type="button" class="msg-img" data-img="${esc(m.body)}"><img src="${esc(m.body)}" alt="Foto"></button>`;
     else if (m.kind === 'audio') {
       const [file, secs, peaks] = String(m.body).split('|');
-      inner = window.AcoliaVoice ? AcoliaVoice.playerHtml({ src: `/api/admin/support/threads/${t}/audio/${encodeURIComponent(file)}`, secs: Number(secs), peaks: peaks || '' }) : '🎤 Áudio';
+      inner = window.AcoliaVoice ? AcoliaVoice.playerHtml({ src: `/api/admin/support/threads/${t}/audio/${encodeURIComponent(file)}`, secs: Number(secs), peaks: peaks || '' }) : 'Áudio';
     } else if (m.kind === 'deleted') inner = '<span class="msg-deleted">Mensagem apagada</span>';
     else inner = esc(m.body);
     const tag = m.secretary_id ? '<span class="sec-tag">Secretária</span>' : m.broadcast ? '<span class="sec-tag">Para todos</span>' : '';
@@ -207,7 +207,7 @@
       $('[data-nt-photo]', pane).addEventListener('change', async (e) => {
         const f = e.target.files[0];
         photo = f ? await shrinkImage(f) : null;
-        $('[data-nt-photo-name]', pane).textContent = f ? `📷 ${f.name}` : 'Sem foto';
+        $('[data-nt-photo-name]', pane).textContent = f ? `${f.name}` : 'Sem foto';
       });
       $('[data-nt-form]', pane).addEventListener('submit', async (e) => {
         e.preventDefault();
