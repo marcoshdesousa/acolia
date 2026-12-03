@@ -85,8 +85,8 @@
              3) área → tipo de profissional → 4) para quando → 5) especificações (opcional) → mais filtros -->
         <input type="hidden" name="modo"><input type="hidden" name="disp">
         <div class="fd-modes" role="group" aria-label="Tipo de consulta">
-          <button type="button" class="fd-mode" data-modo="presencial" aria-pressed="false">${ic('hospital', 30)}<b>Presencial</b><small>No consultório</small></button>
-          <button type="button" class="fd-mode" data-modo="online" aria-pressed="false">${ic('video', 30)}<b>Teleconsulta</b><small>Por vídeo, de onde estiver</small></button>
+          <button type="button" class="fd-mode" data-modo="presencial" aria-pressed="false">${ic('hospital', 30)}<b>Presencial</b></button>
+          <button type="button" class="fd-mode" data-modo="online" aria-pressed="false">${ic('video', 30)}<b>Teleconsulta</b></button>
         </div>
         <div class="fd-rest hidden" data-rest>
           <div class="filter-grid hidden" data-where>
