@@ -111,7 +111,7 @@
           <details class="fd-more sp-filter hidden" data-sp-wrap><summary>Quer algo mais específico? <span class="muted small" data-sp-sum>(opcional)</span></summary>
             <p class="small muted" style="margin:6px 0">Ex.: coluna, joelho, crianças, ansiedade, implante… Marque o que você procura.</p>
             <div data-sp-filter></div></details>
-          <details class="fd-more more-filters"><summary>Mais filtros <span class="muted small">(gênero, plano de saúde${full ? ', valor e ordem' : ''})</span></summary>
+          <details class="fd-more more-filters hidden" data-more><summary>Mais filtros <span class="muted small">(gênero, plano de saúde${full ? ', valor e ordem' : ''})</span></summary>
           <div class="filter-grid">
             <div class="field"><label for="f-gender">Gênero do profissional</label>
               <select id="f-gender" name="gender">
@@ -143,7 +143,7 @@
                 <option value="200">Até R$ 200</option><option value="300">Até R$ 300</option>
               </select></div>
           </div></details>
-          <div class="row finder-actions">
+          <div class="row finder-actions hidden" data-actions>
             <button class="btn" type="submit">${ic('search')} Ver profissionais <span class="nav-badge filter-count" data-count></span></button>
             <button class="btn ghost" type="button" data-clear>Limpar</button>
           </div>
@@ -177,10 +177,13 @@
       if (!quiet) { if (finderOnly) showCount(); else load(); }
     }
     $$('[data-day]', root).forEach((b) => b.addEventListener('click', () => setDay(b.dataset.day)));
+    // O tipo de profissional aparece depois da área; "Quer algo mais específico?", "Mais filtros" e o botão de
+    // pesquisar, só depois de escolher o tipo de profissional (antes disso a busca fica vaga demais)
     const syncProfField = () => {
-      const on = !!form.portal.value;
-      $('[data-prof-field]', root).classList.toggle('hidden', !on);
-      $('[data-sp-wrap]', root).classList.toggle('hidden', !on);
+      const area = !!form.portal.value;
+      const prof = area && !!form.profession.value;
+      $('[data-prof-field]', root).classList.toggle('hidden', !area);
+      ['[data-sp-wrap]', '[data-more]', '[data-actions]'].forEach((sel) => $(sel, root).classList.toggle('hidden', !prof));
     };
     // Versão 2.3: tudo pelo "Filtrar". Área (saúde mental, nutrição, movimento) → profissões daquela área →
     // especialidades daquela área. Escolher só a profissão já marca a área dela.
@@ -191,7 +194,7 @@
       const P = portals.find((x) => x.key === form.portal.value);
       const keep = form.profession.value;
       const list = P ? P.professions : allProfs;
-      form.profession.innerHTML = '<option value="">Todas as profissões</option>' + (P || !portals.length
+      form.profession.innerHTML = '<option value="">Selecione o profissional</option>' + (P || !portals.length
         ? list.map((x) => `<option>${esc(x)}</option>`).join('')
         : portals.map((x) => `<optgroup label="${esc(x.area)}">${x.professions.map((y) => `<option>${esc(y)}</option>`).join('')}</optgroup>`).join(''));
       form.profession.value = list.includes(keep) ? keep : '';
@@ -231,6 +234,7 @@
     form.profession.addEventListener('change', () => {
       const k = areaOf(form.profession.value);
       if (k && form.portal.value !== k) { const prof = form.profession.value; form.portal.value = k; fillProfessions(); form.profession.value = prof; mountSp(); }
+      syncProfField();
     });
 
     $('[data-clear]', root).addEventListener('click', () => {
